@@ -9,6 +9,15 @@ import java.awt.*; // includes GraphicsEnvironment and Rectangle
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.io.IOException;
+import java.net.Inet4Address;
+import java.net.InetAddress;
+import java.net.NetworkInterface;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Enumeration;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ExecutionException;
 
 /**
@@ -18,7 +27,7 @@ import java.util.concurrent.ExecutionException;
 public class AdminLoginFrame extends JFrame {
     private JTextField txtUsername;
     private JPasswordField txtPassword;
-    private JTextField txtServerHost;
+    private JComboBox<String> cmbServerHost;
     private JTextField txtServerPort;
     private JButton btnLogin;
     private JButton btnStartServer;
@@ -144,16 +153,17 @@ public class AdminLoginFrame extends JFrame {
         cardPanel.add(panelPass);
         cardPanel.add(Box.createVerticalStrut(10));
 
-        // ---- Server Host ----
+        // ---- Server Host (ComboBox tự động dò IP máy, ưu tiên Wi-Fi) ----
         JPanel panelHost = new JPanel(new BorderLayout(5, 3));
         panelHost.setOpaque(false);
-        JLabel lblHost = new JLabel("Server IP:");
+        JLabel lblHost = new JLabel("Server IP (Ưu tiên Wi-Fi):");
         lblHost.setFont(LanMonitorTheme.FONT_BOLD);
         lblHost.setForeground(LanMonitorTheme.DARK_BORDER);
         panelHost.add(lblHost, BorderLayout.NORTH);
-        txtServerHost = new JTextField("localhost", 20);
-        styleKiField(txtServerHost);
-        panelHost.add(txtServerHost, BorderLayout.CENTER);
+        cmbServerHost = new JComboBox<>(detectLocalIpOptions());
+        cmbServerHost.setEditable(true);
+        styleKiComboBox(cmbServerHost);
+        panelHost.add(cmbServerHost, BorderLayout.CENTER);
         cardPanel.add(panelHost);
         cardPanel.add(Box.createVerticalStrut(10));
 
@@ -215,8 +225,127 @@ public class AdminLoginFrame extends JFrame {
         // Enter key shortcuts
         txtUsername.addActionListener(e -> txtPassword.requestFocus());
         txtPassword.addActionListener(e -> handleLogin());
-        txtServerHost.addActionListener(e -> handleLogin());
+        Component editorComp = cmbServerHost.getEditor().getEditorComponent();
+        if (editorComp instanceof JTextField tf) {
+            tf.addActionListener(e -> handleLogin());
+        }
         txtServerPort.addActionListener(e -> handleLogin());
+    }
+
+    /**
+     * Tự động quét các địa chỉ IPv4 đang hoạt động trên máy tính,
+     * sắp xếp ưu tiên: Wi-Fi -> Ethernet vật lý -> Card khác -> localhost.
+     */
+    private static String[] detectLocalIpOptions() {
+        List<String> wifiIps = new ArrayList<>();
+        List<String> ethernetIps = new ArrayList<>();
+        List<String> otherIps = new ArrayList<>();
+        Map<String, Boolean> seen = new LinkedHashMap<>();
+
+        try {
+            Enumeration<NetworkInterface> interfaces = NetworkInterface.getNetworkInterfaces();
+            if (interfaces != null) {
+                for (NetworkInterface ni : Collections.list(interfaces)) {
+                    try {
+                        if (!ni.isUp() || ni.isLoopback() || ni.isVirtual()) {
+                            continue;
+                        }
+                    } catch (Exception ignored) {
+                        continue;
+                    }
+                    String name = ((ni.getName() != null ? ni.getName() : "") + " "
+                            + (ni.getDisplayName() != null ? ni.getDisplayName() : "")).toLowerCase();
+                    boolean isVirtualAdapter = name.contains("virtual") || name.contains("vmware")
+                            || name.contains("vbox") || name.contains("hyper-v") || name.contains("vethernet")
+                            || name.contains("wsl") || name.contains("loopback") || name.contains("radmin")
+                            || name.contains("zerotier") || name.contains("tailscale") || name.contains("hamachi");
+                    boolean isWifi = !isVirtualAdapter && (name.contains("wi-fi") || name.contains("wifi")
+                            || name.contains("wlan") || name.contains("wireless") || name.contains("802.11"));
+                    boolean isEthernet = !isVirtualAdapter && !isWifi && (name.contains("ethernet")
+                            || name.contains("eth") || name.contains("lan") || name.contains("realtek")
+                            || name.contains("intel"));
+
+                    for (InetAddress addr : Collections.list(ni.getInetAddresses())) {
+                        if (addr instanceof Inet4Address && !addr.isLoopbackAddress()) {
+                            String ip = addr.getHostAddress();
+                            if (seen.containsKey(ip)) {
+                                continue;
+                            }
+                            seen.put(ip, true);
+                            if (isWifi) {
+                                wifiIps.add(ip + " (Wi-Fi)");
+                            } else if (isEthernet) {
+                                ethernetIps.add(ip + " (LAN)");
+                            } else {
+                                otherIps.add(ip);
+                            }
+                        }
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+        }
+
+        List<String> result = new ArrayList<>();
+        result.addAll(wifiIps);
+        result.addAll(ethernetIps);
+        result.addAll(otherIps);
+        result.add("localhost (127.0.0.1)");
+        return result.toArray(new String[0]);
+    }
+
+    private void styleKiComboBox(JComboBox<String> combo) {
+        Color fieldBg = new Color(0x1E, 0x3A, 0x5F);
+        combo.setUI(new javax.swing.plaf.basic.BasicComboBoxUI() {
+            @Override
+            protected JButton createArrowButton() {
+                JButton btn = new JButton("▼");
+                btn.setFont(new Font("Segoe UI", Font.PLAIN, 10));
+                btn.setForeground(LanMonitorTheme.DARK_BORDER);
+                btn.setBackground(fieldBg);
+                btn.setBorder(BorderFactory.createMatteBorder(0, 1, 0, 0, LanMonitorTheme.DARK_BORDER));
+                btn.setFocusPainted(false);
+                btn.setContentAreaFilled(true);
+                btn.setOpaque(true);
+                btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+                return btn;
+            }
+        });
+        combo.setFont(LanMonitorTheme.FONT_BASE);
+        combo.setBackground(fieldBg);
+        combo.setForeground(LanMonitorTheme.TEXT_LIGHT);
+        combo.setOpaque(true);
+        combo.setBorder(new javax.swing.border.LineBorder(LanMonitorTheme.DARK_BORDER, 1));
+
+        Component editorComp = combo.getEditor().getEditorComponent();
+        if (editorComp instanceof JTextField tf) {
+            tf.setUI(new javax.swing.plaf.basic.BasicTextFieldUI());
+            tf.setBackground(fieldBg);
+            tf.setForeground(LanMonitorTheme.TEXT_LIGHT);
+            tf.setCaretColor(LanMonitorTheme.DARK_BORDER);
+            tf.setSelectionColor(LanMonitorTheme.PURPLE_HEADER);
+            tf.setSelectedTextColor(Color.WHITE);
+            tf.setFont(LanMonitorTheme.FONT_BASE);
+            tf.setBorder(BorderFactory.createEmptyBorder(6, 10, 6, 10));
+            tf.setOpaque(true);
+        }
+        combo.setRenderer(new DefaultListCellRenderer() {
+            @Override
+            public Component getListCellRendererComponent(JList<?> list, Object value, int index,
+                                                          boolean isSelected, boolean cellHasFocus) {
+                JLabel lbl = (JLabel) super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
+                lbl.setFont(LanMonitorTheme.FONT_BASE);
+                lbl.setBorder(BorderFactory.createEmptyBorder(6, 10, 6, 10));
+                if (isSelected) {
+                    lbl.setBackground(LanMonitorTheme.PURPLE_HEADER);
+                    lbl.setForeground(Color.WHITE);
+                } else {
+                    lbl.setBackground(new Color(0x1E, 0x29, 0x3B));
+                    lbl.setForeground(LanMonitorTheme.TEXT_LIGHT);
+                }
+                return lbl;
+            }
+        });
     }
 
     /** Ki Input Field style: nền navy tối, chữ trắng ngà, viền vàng SS. */
@@ -331,7 +460,9 @@ public class AdminLoginFrame extends JFrame {
         }
         String username = txtUsername.getText().trim();
         String password = new String(txtPassword.getPassword());
-        String host = txtServerHost.getText().trim();
+        Object selectedHost = cmbServerHost.getEditor().getItem();
+        String rawHost = selectedHost != null ? selectedHost.toString().trim() : "";
+        String host = rawHost.contains(" ") ? rawHost.substring(0, rawHost.indexOf(' ')).trim() : rawHost;
         String portStr = txtServerPort.getText().trim();
 
         if (username.isEmpty()) {
@@ -345,8 +476,8 @@ public class AdminLoginFrame extends JFrame {
             return;
         }
         if (host.isEmpty()) {
-            showStatus("Vui lòng nhập Server IP!", LanMonitorTheme.RED_BTN);
-            txtServerHost.requestFocus();
+            showStatus("Vui lòng chọn hoặc nhập Server IP!", LanMonitorTheme.RED_BTN);
+            cmbServerHost.requestFocus();
             return;
         }
         if (portStr.isEmpty()) {

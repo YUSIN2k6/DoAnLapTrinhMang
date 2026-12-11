@@ -45,18 +45,22 @@ public class AdminTcpClient {
         shouldStop = true;
         isConnected = false;
         try {
-            if (in != null) in.close();
-            if (out != null) out.close();
-            if (socket != null) socket.close();
-        } catch (Exception e) {
-            System.err.println("Lỗi khi đóng kết nối: " + e.getMessage());
-        }
-        if (readerThread != null && readerThread.isAlive()) {
-            try {
-                readerThread.join(1000);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
+            if (socket != null && !socket.isClosed()) {
+                socket.close();
             }
+        } catch (Exception ignored) {
+        }
+        try {
+            if (out != null) {
+                out.close();
+            }
+        } catch (Exception ignored) {
+        }
+        try {
+            if (in != null) {
+                in.close();
+            }
+        } catch (Exception ignored) {
         }
         notifyListener("DISCONNECTED");
     }

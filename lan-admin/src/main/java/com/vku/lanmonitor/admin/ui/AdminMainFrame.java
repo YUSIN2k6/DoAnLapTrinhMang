@@ -373,11 +373,16 @@ public class AdminMainFrame extends JFrame {
                 JOptionPane.QUESTION_MESSAGE);
         if (confirm == JOptionPane.YES_OPTION) {
             stopTimers();
-            if (tcpClient != null) {
-                tcpClient.disconnect();
-            }
             dispose();
-            new AdminLoginFrame().setVisible(true);
+            new Thread(() -> {
+                try {
+                    if (tcpClient != null) {
+                        tcpClient.disconnect();
+                    }
+                } catch (Exception ignored) {
+                }
+            }, "AdminLogoutThread").start();
+            SwingUtilities.invokeLater(() -> new AdminLoginFrame().setVisible(true));
         }
     }
 }
