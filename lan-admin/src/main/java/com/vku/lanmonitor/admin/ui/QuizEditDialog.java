@@ -2,7 +2,10 @@ package com.vku.lanmonitor.admin.ui;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.vku.lanmonitor.admin.net.AdminTcpClient;
+import com.vku.lanmonitor.admin.ui.theme.LanMonitorTheme;
+
 import javax.swing.*;
+import javax.swing.border.EmptyBorder;
 import java.awt.*;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -19,50 +22,74 @@ public class QuizEditDialog extends JDialog {
     private final JLabel lblStatus;
 
     public QuizEditDialog(JFrame parent, AdminTcpClient tcpClient, Map<String, Object> existingQuiz) {
-        super(parent, existingQuiz == null ? "Tạo đề mới" : "Sửa đề thi", true);
+        super(parent, existingQuiz == null ? "Tạo đề thi mới" : "Chỉnh sửa đề thi", true);
         this.tcpClient = tcpClient;
         this.existingQuiz = existingQuiz;
 
-        setSize(800, 700);
+        setSize(820, 680);
         setLocationRelativeTo(parent);
-        setLayout(new BorderLayout(10, 10));
+        setLayout(new BorderLayout());
+        getContentPane().setBackground(LanMonitorTheme.LIGHT_BG);
 
-        JPanel mainPanel = new JPanel();
-        mainPanel.setLayout(new BoxLayout(mainPanel, BoxLayout.Y_AXIS));
-        mainPanel.setBorder(BorderFactory.createEmptyBorder(15, 20, 15, 20));
+        // Top Form Panel
+        JPanel formPanel = new JPanel(new BorderLayout(10, 10));
+        formPanel.setBackground(LanMonitorTheme.LIGHT_BG);
+        formPanel.setBorder(new EmptyBorder(16, 20, 8, 20));
 
-        JPanel pName = new JPanel(new BorderLayout(5, 5));
-        pName.add(new JLabel("Tên đề thi:"), BorderLayout.NORTH);
+        JPanel pName = new JPanel(new BorderLayout(6, 4));
+        pName.setOpaque(false);
+        JLabel lblName = new JLabel("Tên đề thi:");
+        lblName.setFont(LanMonitorTheme.FONT_BOLD);
+        pName.add(lblName, BorderLayout.NORTH);
         txtName = new JTextField(existingQuiz != null ? String.valueOf(existingQuiz.get("name")) : "");
-        txtName.setFont(new Font("Arial", Font.PLAIN, 13));
+        txtName.setFont(LanMonitorTheme.FONT_BASE);
         pName.add(txtName, BorderLayout.CENTER);
-        mainPanel.add(pName);
-        mainPanel.add(Box.createVerticalStrut(10));
+        formPanel.add(pName, BorderLayout.NORTH);
 
-        JPanel pTime = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 5));
-        pTime.add(new JLabel("Thời gian (phút):"));
-        txtTimeLimit = new JTextField(5);
+        JPanel pOptions = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 4));
+        pOptions.setOpaque(false);
+        JLabel lblTime = new JLabel("Thời gian làm bài (phút):  ");
+        lblTime.setFont(LanMonitorTheme.FONT_BOLD);
+        pOptions.add(lblTime);
+
+        txtTimeLimit = new JTextField(6);
+        txtTimeLimit.setFont(LanMonitorTheme.FONT_BASE);
         if (existingQuiz != null && existingQuiz.get("timeLimit") instanceof Number) {
             txtTimeLimit.setText(String.valueOf(((Number) existingQuiz.get("timeLimit")).intValue()));
         } else {
             txtTimeLimit.setText("15");
         }
-        pTime.add(txtTimeLimit);
-        pTime.add(Box.createHorizontalStrut(20));
-        chkRandom = new JCheckBox("Xáo trộn câu hỏi");
+        pOptions.add(txtTimeLimit);
+        pOptions.add(Box.createHorizontalStrut(24));
+
+        chkRandom = new JCheckBox("Xáo trộn thứ tự câu hỏi khi thi");
+        chkRandom.setFont(LanMonitorTheme.FONT_BASE);
+        chkRandom.setOpaque(false);
         if (existingQuiz != null && Boolean.TRUE.equals(existingQuiz.get("isRandom"))) {
             chkRandom.setSelected(true);
         }
-        pTime.add(chkRandom);
-        pTime.setAlignmentX(Component.LEFT_ALIGNMENT);
-        mainPanel.add(pTime);
-        mainPanel.add(Box.createVerticalStrut(10));
+        pOptions.add(chkRandom);
+        formPanel.add(pOptions, BorderLayout.CENTER);
 
-        JPanel pJson = new JPanel(new BorderLayout(5, 5));
-        pJson.add(new JLabel("Nội dung câu hỏi (JSON array):"), BorderLayout.NORTH);
+        lblStatus = new JLabel(" ");
+        lblStatus.setFont(LanMonitorTheme.FONT_BOLD);
+        lblStatus.setForeground(LanMonitorTheme.RED_BTN);
+        formPanel.add(lblStatus, BorderLayout.SOUTH);
+
+        add(formPanel, BorderLayout.NORTH);
+
+        // Center JSON Editor Panel
+        JPanel pJson = new JPanel(new BorderLayout(6, 6));
+        pJson.setBackground(LanMonitorTheme.LIGHT_BG);
+        pJson.setBorder(new EmptyBorder(0, 20, 10, 20));
+        JLabel lblJson = new JLabel("Danh sách câu hỏi trắc nghiệm (Định dạng JSON):");
+        lblJson.setFont(LanMonitorTheme.FONT_BOLD);
+        pJson.add(lblJson, BorderLayout.NORTH);
+
         txtJson = new JTextArea();
-        txtJson.setFont(new Font("Monospaced", Font.PLAIN, 12));
+        txtJson.setFont(LanMonitorTheme.FONT_MONO);
         txtJson.setLineWrap(false);
+        txtJson.setMargin(new Insets(10, 12, 10, 12));
         if (existingQuiz != null && existingQuiz.get("data") != null) {
             try {
                 ObjectMapper mapper = new ObjectMapper();
@@ -72,34 +99,28 @@ public class QuizEditDialog extends JDialog {
                 txtJson.setText("");
             }
         } else {
-            txtJson.setText("[\n  {\n    \"question\": \"Câu hỏi mẫu?\",\n    \"options\": {\"A\": \"Đáp án A\", \"B\": \"Đáp án B\", \"C\": \"Đáp án C\", \"D\": \"Đáp án D\"},\n    \"correctAnswer\": \"A\",\n    \"explanation\": \"Giải thích\"\n  }\n]");
+            txtJson.setText("[\n  {\n    \"question\": \"Giao thức TCP hoạt động ở tầng nào trong mô hình TCP/IP?\",\n    \"options\": {\n      \"A\": \"Tầng Giao vận (Transport)\",\n      \"B\": \"Tầng Ứng dụng (Application)\",\n      \"C\": \"Tầng Mạng (Internet)\",\n      \"D\": \"Tầng Liên kết dữ liệu\"\n    },\n    \"correctAnswer\": \"A\",\n    \"explanation\": \"TCP là giao thức hướng kết nối tại tầng Giao vận.\"\n  }\n]");
         }
+        txtJson.setCaretPosition(0);
+
         JScrollPane scroll = new JScrollPane(txtJson);
-        scroll.setPreferredSize(new Dimension(750, 400));
+        scroll.setBorder(BorderFactory.createLineBorder(LanMonitorTheme.LIGHT_CONTENT));
         pJson.add(scroll, BorderLayout.CENTER);
-        pJson.setAlignmentX(Component.LEFT_ALIGNMENT);
-        mainPanel.add(pJson);
+        add(pJson, BorderLayout.CENTER);
 
-        add(mainPanel, BorderLayout.CENTER);
+        // Bottom Buttons
+        JPanel south = new JPanel(new FlowLayout(FlowLayout.RIGHT, 12, 12));
+        south.setBackground(Color.WHITE);
+        south.setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, LanMonitorTheme.LIGHT_CONTENT));
 
-        lblStatus = new JLabel(" ");
-        lblStatus.setForeground(Color.RED);
-        lblStatus.setBorder(BorderFactory.createEmptyBorder(5, 20, 0, 20));
-        add(lblStatus, BorderLayout.NORTH);
-
-        JPanel south = new JPanel(new FlowLayout(FlowLayout.CENTER, 15, 10));
-        JButton btnSave = new JButton("Lưu");
-        btnSave.setBackground(new Color(50, 150, 50));
-        btnSave.setForeground(Color.WHITE);
-        btnSave.setOpaque(true);
-        btnSave.setBorderPainted(false);
-        JButton btnCancel = new JButton("Hủy");
+        JButton btnCancel = LanMonitorTheme.createSecondaryButton("Hủy bỏ");
+        JButton btnSave = LanMonitorTheme.createPrimaryButton("Lưu đề thi", LanMonitorTheme.GREEN_BTN);
 
         btnSave.addActionListener(e -> handleSave());
         btnCancel.addActionListener(e -> dispose());
 
-        south.add(btnSave);
         south.add(btnCancel);
+        south.add(btnSave);
         add(south, BorderLayout.SOUTH);
     }
 
@@ -107,18 +128,25 @@ public class QuizEditDialog extends JDialog {
         String name = txtName.getText().trim();
         if (name.isEmpty()) {
             lblStatus.setText("Vui lòng nhập tên đề thi!");
+            txtName.requestFocus();
             return;
         }
         int timeLimit;
         try {
             timeLimit = Integer.parseInt(txtTimeLimit.getText().trim());
+            if (timeLimit <= 0) throw new NumberFormatException();
         } catch (Exception e) {
-            lblStatus.setText("Thời gian phải là số nguyên!");
+            lblStatus.setText("Thời gian làm bài phải là số nguyên dương!");
+            txtTimeLimit.requestFocus();
             return;
         }
         try {
             ObjectMapper mapper = new ObjectMapper();
             Object data = mapper.readValue(txtJson.getText(), Object.class);
+            if (!(data instanceof List) || ((List<?>) data).isEmpty()) {
+                lblStatus.setText("Nội dung JSON phải là danh sách chứa ít nhất 1 câu hỏi!");
+                return;
+            }
 
             Map<String, Object> quiz = new HashMap<>();
             if (existingQuiz != null) {
@@ -130,15 +158,14 @@ public class QuizEditDialog extends JDialog {
             quiz.put("timeLimit", timeLimit);
             quiz.put("isRandom", chkRandom.isSelected());
             quiz.put("data", data);
-            quiz.put("isValid", data instanceof List && !((List<?>) data).isEmpty());
+            quiz.put("isValid", true);
             quiz.put("images", existingQuiz != null ? existingQuiz.get("images") : new ArrayList<>());
 
             String json = mapper.writeValueAsString(quiz);
             tcpClient.sendCommand("SAVE_QUIZ:" + json);
             dispose();
         } catch (Exception e) {
-            lblStatus.setText("JSON không hợp lệ: " + e.getMessage());
-            e.printStackTrace();
+            lblStatus.setText("Cấu trúc JSON không hợp lệ: " + e.getMessage());
         }
     }
 }

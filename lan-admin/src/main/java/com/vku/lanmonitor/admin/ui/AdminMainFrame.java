@@ -12,10 +12,12 @@ import java.awt.event.WindowEvent;
 import java.io.IOException;
 import java.text.SimpleDateFormat;
 import java.util.Date;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 /**
  * Main Admin Dashboard frame with streamlined header controls,
- * popup server logs, and dual-column dashboard.
+ * active tab indicator, popup server logs, and dual-column dashboard.
  */
 public class AdminMainFrame extends JFrame {
 
@@ -23,27 +25,34 @@ public class AdminMainFrame extends JFrame {
     private final AdminMessageDispatcher dispatcher;
     private final ProcessManager processManager;
     private final ServerLogPanel logPanel;
+    private final String adminUsername;
 
     private JLabel statusBadge;
     private JButton btnStartServer;
     private JButton btnStopServer;
     private JPanel contentPanel;
     private CardLayout cardLayout;
+    private String activeTabId = "dashboard";
+    private final Map<String, JButton> tabButtons = new LinkedHashMap<>();
+    private javax.swing.Timer portStatusTimer;
+    private javax.swing.Timer clockTimer;
 
     public AdminMainFrame(AdminTcpClient tcpClient) {
+        this(tcpClient, new ProcessManager(), "admin");
+    }
+
+    public AdminMainFrame(AdminTcpClient tcpClient, ProcessManager sharedProcessManager, String adminUsername) {
         super("Admin Dashboard - LAN Monitor");
         this.tcpClient = tcpClient;
         this.dispatcher = new AdminMessageDispatcher();
+        this.adminUsername = (adminUsername == null || adminUsername.isEmpty()) ? "admin" : adminUsername;
         tcpClient.setMessageListener(dispatcher::dispatch);
 
-        this.processManager = new ProcessManager();
+        this.processManager = sharedProcessManager != null ? sharedProcessManager : new ProcessManager();
         this.logPanel = new ServerLogPanel();
 
-        processManager.setLogListener(line -> {
-            logPanel.appendLine(line);
-        });
+        this.processManager.setLogListener(logPanel::appendLine);
 
-        // Lắng nghe log trực tiếp từ Server qua socket khi chạy từ RunServer.bat
         dispatcher.addHandler(msg -> {
             if (msg.startsWith("SERVER_LOG:")) {
                 String logText = msg.substring("SERVER_LOG:".length());
@@ -57,9 +66,9 @@ public class AdminMainFrame extends JFrame {
         initComponents();
 
         setSize(1520, 900);
-        setMinimumSize(new Dimension(1200, 700));
+        setMinimumSize(new Dimension(1180, 700));
         setLocationRelativeTo(null);
-        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
 
         addWindowListener(new WindowAdapter() {
             @Override
@@ -69,40 +78,9 @@ public class AdminMainFrame extends JFrame {
         });
 
         setVisible(true);
-
-        SwingUtilities.invokeLater(() -> {
-            JOptionPane.showMessageDialog(
-                    AdminMainFrame.this,
-                    "Chào mừng Admin đã quay trở lại!",
-                    "Thông báo",
-                    JOptionPane.INFORMATION_MESSAGE);
-        });
     }
 
     private void initComponents() {
-        // ---- Title Bar ----
-        JPanel titleBar = new JPanel(new BorderLayout());
-        titleBar.setPreferredSize(new Dimension(1520, 28));
-        titleBar.setBackground(new Color(0x0F, 0x17, 0x2A));
-
-        JPanel iconPanel = new JPanel();
-        iconPanel.setBackground(LanMonitorTheme.PURPLE_HEADER);
-        iconPanel.setPreferredSize(new Dimension(16, 16));
-        JLabel iconLbl = new JLabel("LM", SwingConstants.CENTER);
-        iconLbl.setForeground(Color.WHITE);
-        iconLbl.setFont(LanMonitorTheme.FONT_SMALL);
-        iconPanel.add(iconLbl);
-
-        JLabel titleLbl = new JLabel("  Admin Dashboard - LAN Monitor");
-        titleLbl.setFont(LanMonitorTheme.FONT_BASE);
-        titleLbl.setForeground(LanMonitorTheme.TEXT_LIGHT);
-
-        JPanel westTitle = new JPanel(new FlowLayout(FlowLayout.LEFT, 5, 6));
-        westTitle.setOpaque(false);
-        westTitle.add(iconPanel);
-        westTitle.add(titleLbl);
-        titleBar.add(westTitle, BorderLayout.WEST);
-
         // ---- Header Panel ----
         JPanel headerPanel = new JPanel(new BorderLayout()) {
             @Override
@@ -118,17 +96,17 @@ public class AdminMainFrame extends JFrame {
             }
         };
         headerPanel.setPreferredSize(new Dimension(1520, 68));
-        headerPanel.setBorder(BorderFactory.createEmptyBorder(8, 20, 8, 20));
+        headerPanel.setBorder(BorderFactory.createEmptyBorder(10, 22, 10, 22));
         headerPanel.setDoubleBuffered(true);
 
         // Header West: Logo & Title
-        JPanel headerWest = new JPanel(new GridLayout(2, 1));
+        JPanel headerWest = new JPanel(new GridLayout(2, 1, 0, 2));
         headerWest.setOpaque(false);
         JLabel mainTitle = new JLabel("LAN MONITOR");
         mainTitle.setFont(LanMonitorTheme.FONT_TITLE.deriveFont(Font.BOLD, 22f));
         mainTitle.setForeground(Color.WHITE);
-        JLabel subTitle = new JLabel("HỆ THỐNG GIÁM SÁT & QUẢN LÝ PHÒNG MÁY LAN");
-        subTitle.setFont(LanMonitorTheme.FONT_SMALL.deriveFont(11f));
+        JLabel subTitle = new JLabel("HỆ THỐNG GIÁM SÁT & QUẢN LÝ THI PHÒNG MÁY LAN");
+        subTitle.setFont(LanMonitorTheme.FONT_SMALL.deriveFont(Font.BOLD, 11f));
         subTitle.setForeground(new Color(0xFF, 0xED, 0xD5));
         headerWest.add(mainTitle);
         headerWest.add(subTitle);
@@ -138,34 +116,33 @@ public class AdminMainFrame extends JFrame {
         JPanel headerEast = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 8));
         headerEast.setOpaque(false);
 
-        // Server Badge
-        JLabel lblServerTag = new JLabel("MÁY CHỦ (CỔNG 9999):");
+        JLabel lblServerTag = new JLabel("MÁY CHỦ (9999):");
         lblServerTag.setFont(LanMonitorTheme.FONT_BOLD);
         lblServerTag.setForeground(Color.WHITE);
 
-        statusBadge = new JLabel("ĐANG TẮT", SwingConstants.CENTER);
+        statusBadge = new JLabel("HOẠT ĐỘNG", SwingConstants.CENTER);
         statusBadge.setOpaque(true);
-        statusBadge.setBackground(LanMonitorTheme.RED_BTN);
+        statusBadge.setBackground(LanMonitorTheme.GREEN_BTN);
         statusBadge.setForeground(Color.WHITE);
         statusBadge.setFont(LanMonitorTheme.FONT_BOLD);
         statusBadge.setBorder(BorderFactory.createCompoundBorder(
-                new javax.swing.border.LineBorder(LanMonitorTheme.DARK_BORDER, 1),
-                BorderFactory.createEmptyBorder(4, 10, 4, 10)));
+                new javax.swing.border.LineBorder(new Color(255, 255, 255, 120), 1),
+                BorderFactory.createEmptyBorder(5, 12, 5, 12)));
 
         btnStartServer = LanMonitorTheme.createPrimaryButton("Bật Server", LanMonitorTheme.GREEN_BTN);
+        btnStartServer.setEnabled(false);
         btnStartServer.addActionListener(e -> startServerAction());
 
         btnStopServer = LanMonitorTheme.createPrimaryButton("Tắt Server", LanMonitorTheme.RED_BTN);
-        btnStopServer.setEnabled(false);
         btnStopServer.addActionListener(e -> stopServerAction());
 
-        JButton btnShowLog = LanMonitorTheme.createSecondaryButton("Nhật ký server");
+        JButton btnShowLog = LanMonitorTheme.createSecondaryButton("Nhật ký Server");
         btnShowLog.addActionListener(e -> openLogDialog());
 
         JButton btnLogout = LanMonitorTheme.createKiButton(
                 "ĐĂNG XUẤT",
-                LanMonitorTheme.RED_BTN,
-                new Color(0xB9, 0x1C, 0x1C));
+                new Color(0xB9, 0x1C, 0x1C),
+                new Color(0x7F, 0x1D, 0x1D));
         btnLogout.addActionListener(e -> handleLogout());
 
         headerEast.add(lblServerTag);
@@ -176,22 +153,17 @@ public class AdminMainFrame extends JFrame {
         headerEast.add(btnLogout);
         headerPanel.add(headerEast, BorderLayout.EAST);
 
-        // ---- Menu Bar ----
-        JPanel menuBar = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
-        menuBar.setBackground(new Color(0x1E, 0x3A, 0x5F));
-        menuBar.setPreferredSize(new Dimension(1520, 30));
+        // ---- Navigation Tab Bar ----
+        JPanel menuBar = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 4));
+        menuBar.setBackground(new Color(0x0F, 0x17, 0x2A));
+        menuBar.setBorder(BorderFactory.createEmptyBorder(2, 16, 2, 16));
 
-        JLabel fileLabel = new JLabel("  Menu:  ");
-        fileLabel.setFont(LanMonitorTheme.FONT_BASE);
-        fileLabel.setForeground(LanMonitorTheme.TEXT_MUTED);
-        menuBar.add(fileLabel);
-
-        menuBar.add(createTabButton("Bảng giám sát", "dashboard"));
-        menuBar.add(createTabButton("Quản lý đề thi", "quan-ly-de-thi"));
-        menuBar.add(createTabButton("Cấu hình hệ thống", "cau-hinh"));
+        menuBar.add(createTabButton("Bảng giám sát trực tuyến", "dashboard"));
+        menuBar.add(createTabButton("Quản lý ngân hàng đề thi", "quan-ly-de-thi"));
+        menuBar.add(createTabButton("Cấu hình Whitelist", "cau-hinh"));
+        updateTabStyles();
 
         JPanel topContainer = new JPanel(new BorderLayout());
-        topContainer.add(titleBar, BorderLayout.NORTH);
         topContainer.add(headerPanel, BorderLayout.CENTER);
         topContainer.add(menuBar, BorderLayout.SOUTH);
         add(topContainer, BorderLayout.NORTH);
@@ -213,29 +185,30 @@ public class AdminMainFrame extends JFrame {
         // ---- Status Bar ----
         JPanel statusBar = new JPanel(new BorderLayout());
         statusBar.setBackground(new Color(0x0F, 0x17, 0x2A));
-        statusBar.setPreferredSize(new Dimension(1520, 24));
+        statusBar.setBorder(BorderFactory.createEmptyBorder(4, 16, 4, 16));
 
-        JLabel leftStatus = new JLabel("  Admin: admin | Kết nối Hub: 127.0.0.1:9999");
+        String hubEndpoint = tcpClient.getConnectedHost() + ":" + tcpClient.getConnectedPort();
+        JLabel leftStatus = new JLabel("Giám thị: " + adminUsername + "  |  Kết nối Server Hub: " + hubEndpoint);
         leftStatus.setFont(LanMonitorTheme.FONT_SMALL);
-        leftStatus.setForeground(LanMonitorTheme.TEXT_MUTED);
+        leftStatus.setForeground(new Color(0xCB, 0xD5, 0xE1));
         statusBar.add(leftStatus, BorderLayout.WEST);
 
-        JPanel statusEast = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 4));
+        JPanel statusEast = new JPanel(new FlowLayout(FlowLayout.RIGHT, 14, 0));
         statusEast.setOpaque(false);
-        JLabel timeLbl = new JLabel();
-        timeLbl.setFont(LanMonitorTheme.FONT_SMALL);
-        timeLbl.setForeground(LanMonitorTheme.BLUE_BTN);
-        JLabel pathLbl = new JLabel(ProcessManager.getBaseDir());
+        JLabel timeLbl = new JLabel("Thời gian: " + new SimpleDateFormat("HH:mm:ss").format(new Date()));
+        timeLbl.setFont(LanMonitorTheme.FONT_SMALL.deriveFont(Font.BOLD));
+        timeLbl.setForeground(LanMonitorTheme.DARK_BORDER);
+        JLabel pathLbl = new JLabel("Thư mục: " + ProcessManager.getBaseDir());
         pathLbl.setFont(LanMonitorTheme.FONT_SMALL);
         pathLbl.setForeground(LanMonitorTheme.TEXT_MUTED);
-        statusEast.add(timeLbl);
         statusEast.add(pathLbl);
+        statusEast.add(timeLbl);
         statusBar.add(statusEast, BorderLayout.EAST);
 
         add(statusBar, BorderLayout.SOUTH);
 
         // Timer kiểm tra trạng thái Server cổng 9999
-        new javax.swing.Timer(2000, e -> {
+        portStatusTimer = new javax.swing.Timer(2000, e -> {
             new Thread(() -> {
                 boolean online = processManager.isPortInUse(9999);
                 SwingUtilities.invokeLater(() -> {
@@ -245,11 +218,12 @@ public class AdminMainFrame extends JFrame {
                     btnStopServer.setEnabled(online);
                 });
             }, "StatusCheckThread").start();
-        }).start();
+        });
+        portStatusTimer.start();
 
-        new Timer(1000,
-                e -> timeLbl.setText("Thời gian: " + new SimpleDateFormat("HH:mm:ss").format(new Date())))
-                .start();
+        clockTimer = new Timer(1000,
+                e -> timeLbl.setText("Thời gian: " + new SimpleDateFormat("HH:mm:ss").format(new Date())));
+        clockTimer.start();
     }
 
     private void startServerAction() {
@@ -257,7 +231,15 @@ public class AdminMainFrame extends JFrame {
         new Thread(() -> {
             try {
                 processManager.startServer();
-            } catch (IOException ex) {
+                Thread.sleep(2500);
+                if (!tcpClient.isConnected()) {
+                    try {
+                        tcpClient.connect(tcpClient.getConnectedHost(), tcpClient.getConnectedPort());
+                        tcpClient.sendCommand("ADMIN_LOGIN:admin:123456");
+                    } catch (Exception ignored) {
+                    }
+                }
+            } catch (Exception ex) {
                 SwingUtilities.invokeLater(() -> {
                     JOptionPane.showMessageDialog(this, "Lỗi bật server: " + ex.getMessage(), "Lỗi",
                             JOptionPane.ERROR_MESSAGE);
@@ -268,12 +250,25 @@ public class AdminMainFrame extends JFrame {
     }
 
     private void stopServerAction() {
+        int confirm = JOptionPane.showConfirmDialog(this,
+                "Bạn có chắc muốn tắt Máy chủ (Server Hub)?\nCác máy trạm đang thi sẽ tạm ngắt kết nối.",
+                "Xác nhận tắt Server",
+                JOptionPane.YES_NO_OPTION,
+                JOptionPane.WARNING_MESSAGE);
+        if (confirm != JOptionPane.YES_OPTION) {
+            return;
+        }
         btnStopServer.setEnabled(false);
-        processManager.stopServer();
+        new Thread(() -> {
+            if (tcpClient != null && tcpClient.isConnected()) {
+                tcpClient.sendCommand("SHUTDOWN_SERVER");
+            }
+            processManager.stopServer();
+        }).start();
     }
 
     private void openLogDialog() {
-        JDialog logDialog = new JDialog(this, "Nhật ký server", false);
+        JDialog logDialog = new JDialog(this, "Nhật ký hoạt động Server Hub", false);
         logDialog.setSize(950, 580);
         logDialog.setLocationRelativeTo(this);
         logDialog.setLayout(new BorderLayout());
@@ -282,60 +277,105 @@ public class AdminMainFrame extends JFrame {
     }
 
     private JButton createTabButton(String text, String id) {
-        JButton btn = new JButton(text);
+        JButton btn = new JButton(text) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                boolean active = id.equals(activeTabId);
+                if (active) {
+                    g2.setColor(new Color(0x1E, 0x29, 0x3B));
+                    g2.fillRoundRect(0, 0, getWidth(), getHeight(), 8, 8);
+                    g2.setColor(LanMonitorTheme.DARK_BORDER);
+                    g2.fillRoundRect(8, getHeight() - 3, getWidth() - 16, 3, 2, 2);
+                } else if (getModel().isRollover()) {
+                    g2.setColor(new Color(0x1E, 0x29, 0x3B, 140));
+                    g2.fillRoundRect(0, 0, getWidth(), getHeight(), 8, 8);
+                }
+                g2.dispose();
+                super.paintComponent(g);
+            }
+        };
         btn.setContentAreaFilled(false);
         btn.setBorderPainted(false);
         btn.setFocusPainted(false);
-        btn.setFont(LanMonitorTheme.FONT_BASE);
-        btn.setForeground(LanMonitorTheme.TEXT_LIGHT);
+        btn.setOpaque(false);
+        btn.setBorder(BorderFactory.createEmptyBorder(7, 16, 8, 16));
         btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        btn.addMouseListener(new java.awt.event.MouseAdapter() {
-            @Override
-            public void mouseEntered(java.awt.event.MouseEvent e) {
-                btn.setForeground(LanMonitorTheme.DARK_BORDER);
-            }
-            @Override
-            public void mouseExited(java.awt.event.MouseEvent e) {
-               }
-
-    
-        });
         btn.addActionListener(e -> switchTab(id));
+        tabButtons.put(id, btn);
         return btn;
     }
 
+    private void updateTabStyles() {
+        for (Map.Entry<String, JButton> entry : tabButtons.entrySet()) {
+            boolean active = entry.getKey().equals(activeTabId);
+            JButton btn = entry.getValue();
+            btn.setFont(active ? LanMonitorTheme.FONT_BOLD : LanMonitorTheme.FONT_BASE);
+            btn.setForeground(active ? Color.WHITE : LanMonitorTheme.TEXT_MUTED);
+            btn.repaint();
+        }
+    }
+
     private void switchTab(String tabId) {
+        this.activeTabId = tabId;
         cardLayout.show(contentPanel, tabId);
+        updateTabStyles();
+    }
+
+    private void stopTimers() {
+        if (portStatusTimer != null) {
+            portStatusTimer.stop();
+        }
+        if (clockTimer != null) {
+            clockTimer.stop();
+        }
     }
 
     private void handleExit() {
+        int choice = JOptionPane.showConfirmDialog(this,
+                "Bạn muốn đóng Bảng điều khiển Giám thị và tắt luôn Máy chủ (Server Hub)?",
+                "Thoát hệ thống Giám thị",
+                JOptionPane.YES_NO_CANCEL_OPTION,
+                JOptionPane.QUESTION_MESSAGE);
+        if (choice == JOptionPane.CANCEL_OPTION || choice == JOptionPane.CLOSED_OPTION) {
+            return;
+        }
+        boolean shutdownServer = (choice == JOptionPane.YES_OPTION);
+        stopTimers();
+        dispose();
         new Thread(() -> {
             try {
+                if (shutdownServer && tcpClient != null && tcpClient.isConnected()) {
+                    tcpClient.sendCommand("SHUTDOWN_SERVER");
+                    Thread.sleep(250);
+                }
                 if (tcpClient != null) {
                     tcpClient.disconnect();
                 }
             } catch (Exception ignored) {
             }
-            try {
-                processManager.stopAll();
-            } catch (Exception ignored) {
+            if (shutdownServer) {
+                try {
+                    processManager.stopAll();
+                } catch (Exception ignored) {
+                }
             }
             System.exit(0);
         }).start();
-        dispose();
     }
 
     private void handleLogout() {
         int confirm = JOptionPane.showConfirmDialog(this,
-                "Bạn có chắc muốn đăng xuất?",
+                "Bạn có chắc muốn đăng xuất khỏi phiên làm việc?",
                 "Xác nhận đăng xuất",
                 JOptionPane.YES_NO_OPTION,
                 JOptionPane.QUESTION_MESSAGE);
         if (confirm == JOptionPane.YES_OPTION) {
+            stopTimers();
             if (tcpClient != null) {
                 tcpClient.disconnect();
             }
-            processManager.stopAll();
             dispose();
             new AdminLoginFrame().setVisible(true);
         }

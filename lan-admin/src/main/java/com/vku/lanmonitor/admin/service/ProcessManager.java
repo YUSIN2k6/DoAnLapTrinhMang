@@ -56,18 +56,41 @@ public class ProcessManager {
     }
 
     private static String getJavaExecutable() {
-        String javaHome = System.getenv("JAVA_HOME");
-        if (javaHome != null && !javaHome.isEmpty()) {
-            File jvm = new File(javaHome, "bin\\java.exe");
-            if (jvm.exists()) {
-                return jvm.getAbsolutePath();
+        // Ưu tiên tìm javaw.exe của JDK 21+ (vì lan-server yêu cầu Java 21) và không bật cửa sổ console
+        String[] searchRoots = {
+                "C:\\Program Files\\Java",
+                "C:\\Program Files\\Eclipse Adoptium",
+                "C:\\Program Files\\Microsoft",
+                "C:\\Program Files\\BellSoft",
+                "C:\\Program Files\\Amazon Corretto",
+                "C:\\Program Files\\Zulu"
+        };
+        for (String rootPath : searchRoots) {
+            File root = new File(rootPath);
+            if (root.isDirectory()) {
+                File[] dirs = root.listFiles();
+                if (dirs != null) {
+                    for (File dir : dirs) {
+                        String name = dir.getName().toLowerCase();
+                        if (name.contains("21") || name.contains("22") || name.contains("23")
+                                || name.contains("24") || name.contains("25")) {
+                            File javaw = new File(dir, "bin\\javaw.exe");
+                            if (javaw.exists()) {
+                                return javaw.getAbsolutePath();
+                            }
+                        }
+                    }
+                }
             }
         }
-        File jdk21 = new File("C:\\Program Files\\Java\\jdk-21\\bin\\java.exe");
-        if (jdk21.exists()) {
-            return jdk21.getAbsolutePath();
+        String javaHome = System.getenv("JAVA_HOME");
+        if (javaHome != null && !javaHome.isEmpty()) {
+            File javaw = new File(javaHome, "bin\\javaw.exe");
+            if (javaw.exists()) {
+                return javaw.getAbsolutePath();
+            }
         }
-        return "java";
+        return "javaw";
     }
 
     public Process startServer() throws IOException {
@@ -90,8 +113,9 @@ public class ProcessManager {
                     + "\nVui lòng build trước: cd lan-server && mvn clean package");
         }
 
-        ProcessBuilder pb = new ProcessBuilder(getJavaExecutable(), "-jar", serverJar.getAbsolutePath());
-        pb.directory(serverDir);
+        ProcessBuilder pb = new ProcessBuilder(
+                getJavaExecutable(), "-Dfile.encoding=UTF-8", "-jar", serverJar.getAbsolutePath());
+        pb.directory(new File(BASE_DIR));
         pb.redirectErrorStream(true);
         serverProcess = pb.start();
 
@@ -138,8 +162,8 @@ public class ProcessManager {
         }
 
         ProcessBuilder pb = new ProcessBuilder(
-                "javaw", "-jar", jar.getAbsolutePath());
-        pb.directory(dir);
+                "javaw", "-Dfile.encoding=UTF-8", "-jar", jar.getAbsolutePath());
+        pb.directory(new File(BASE_DIR));
         Process p = pb.start();
         childProcesses.add(p);
         return p;

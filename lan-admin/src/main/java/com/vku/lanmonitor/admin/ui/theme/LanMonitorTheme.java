@@ -126,8 +126,14 @@ public final class LanMonitorTheme {
             protected void paintComponent(Graphics g) {
                 Graphics2D g2 = (Graphics2D) g.create();
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                GradientPaint gp = new GradientPaint(0, 0, colorStart, getWidth(), getHeight(), colorEnd);
-                g2.setPaint(gp);
+                if (!isEnabled()) {
+                    g2.setColor(new Color(0x47, 0x55, 0x69));
+                } else {
+                    Color c1 = getModel().isRollover() ? colorStart.brighter() : colorStart;
+                    Color c2 = getModel().isRollover() ? colorEnd.brighter() : colorEnd;
+                    GradientPaint gp = new GradientPaint(0, 0, c1, getWidth(), getHeight(), c2);
+                    g2.setPaint(gp);
+                }
                 g2.fillRoundRect(0, 0, getWidth(), getHeight(), 8, 8);
                 g2.dispose();
                 super.paintComponent(g);

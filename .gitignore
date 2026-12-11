@@ -1,10 +1,32 @@
 # ==============================
+# Thư mục Báo cáo, Đồ án nộp & Tài liệu nháp (Không đẩy lên GitHub)
+# ==============================
+Baocao/
+DAMH/
+*.zip
+*.rar
+*.7z
+*.pdf
+*.docx
+*.doc
+*.pptx
+*.ppt
 
-# Maven
+# Bỏ qua toàn bộ các file .md phụ và file vẽ biểu đồ (chỉ giữ lại README.md gốc)
+*.md
+!/README.md
+Bieudo*
+
+# Bỏ qua các file .txt và script Python phụ trợ ngoài thư mục gốc
+/*.txt
+*.txt
+extract_pdf.py
+/*.py
 
 # ==============================
-
-\*\*/target/
+# Maven & Java Build Artifacts
+# ==============================
+**/target/
 pom.xml.tag
 pom.xml.releaseBackup
 pom.xml.versionsBackup
@@ -12,128 +34,66 @@ pom.xml.next
 release.properties
 dependency-reduced-pom.xml
 build-number.properties
-
-# Maven Wrapper
-
 .mvn/timing.properties
 
-# ==============================
-
-# Java
-
-# ==============================
-
-\*.class
-\*.war
-\*.ear
+*.class
+*.war
+*.ear
 
 # ==============================
-
-# IDE
-
+# IDE & Workspace
 # ==============================
-
 .idea/
-\*.iml
-\*.ipr
-\*.iws
+*.iml
+*.ipr
+*.iws
 .project
 .classpath
 .settings/
-.vscode/settings.json
-.vscode/launch.json
-
-# ==============================
-
-# Local tools and workspace
-
-# ==============================
-
+.vscode/
 .kilo/
 .archify/
-\*\*/.archify/
+**/.archify/
 
 # ==============================
-
-# Environment and secrets
-
+# Environment & Secrets
 # ==============================
-
 .env
-.env.\*
+.env.*
 !.env.example
 
 # ==============================
-
-# Logs and temporary files
-
+# Logs, Runtime Data & Temp Files
 # ==============================
-
-\*.log
-\*.tmp
+*.log
+*.tmp
 logs/
 tmp/
 temp/
-\*.swp
-\*.swo
-\*\~
-
-# ==============================
-
-# Backup files
-
-# ==============================
-
-**backup**/
-*\_backup*/
-*\_backup_phase*/
-Do_An_Mang_backup\_\*/
-
-# ==============================
-
-# Runtime webcam data
-
-# ==============================
-
-lan-server/images/webcam_clips/
-lan-server/images/webcam_snapshots/
-lan-server/images/cheat\_*.jpg*
-*lan-server/images/manual\_*.jpg
-
-# Runtime exam results
-
-lan-server/storage/results/
-lan-server/storage/\*.tmp
-
-# ==============================
-
-# Generated architecture diagrams
-
-# ==============================
-
-\*\*/*-architecture.html*
-*\*\*/*-sequence.html
-
-# ==============================
-
-# Operating system
-
-# ==============================
-
-.DS_Store
-Thumbs.db
-
-# Aider cache
+*.swp
+*.swo
+*~
+**/scratch/
+sessions/
 .aider.tags.cache.v4/
 
-# Personal sessions
-sessions/
+images/cheat_*.jpg
+images/manual_*.jpg
+images/webcam_clips/
+images/webcam_snapshots/
+lan-server/images/
 
-# Runtime logs
-*.log
+storage/results/
+storage/*.tmp
+lan-server/storage/results/
+lan-server/storage/*.tmp
 
-# Scratch and temporary development files
-**/scratch/
-
-# Generated build artifacts
-**/target/
+# ==============================
+# Backup & OS Files
+# ==============================
+**/*backup*/
+Do_An_Mang_backup_*/
+**/*-architecture.html
+**/*-sequence.html
+.DS_Store
+Thumbs.db

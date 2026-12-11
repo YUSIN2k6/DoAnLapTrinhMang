@@ -79,9 +79,38 @@ public class DashboardPanel extends JPanel {
         clientList = new JList<>(clientListModel);
         clientList.setFont(LanMonitorTheme.FONT_BASE);
         clientList.setBackground(Color.WHITE);
+        clientList.setFixedCellHeight(44);
         clientList.setSelectionBackground(LanMonitorTheme.PURPLE_HEADER);
         clientList.setSelectionForeground(Color.WHITE);
         clientList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        clientList.setCellRenderer(new DefaultListCellRenderer() {
+            @Override
+            public Component getListCellRendererComponent(JList<?> list, Object value, int index,
+                                                          boolean isSelected, boolean cellHasFocus) {
+                JLabel lbl = (JLabel) super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
+                lbl.setBorder(new EmptyBorder(6, 12, 6, 12));
+                String text = String.valueOf(value);
+                if (text.startsWith("(Chưa có")) {
+                    lbl.setFont(LanMonitorTheme.FONT_BASE.deriveFont(Font.ITALIC));
+                    lbl.setForeground(isSelected ? Color.WHITE : LanMonitorTheme.TEXT_MUTED);
+                } else {
+                    lbl.setFont(LanMonitorTheme.FONT_BOLD);
+                    if (!isSelected) {
+                        lbl.setBackground(index % 2 == 0 ? Color.WHITE : new Color(0xF8, 0xFA, 0xFC));
+                        lbl.setForeground(new Color(0x0F, 0x17, 0x2A));
+                    }
+                }
+                return lbl;
+            }
+        });
+        clientList.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override
+            public void mouseClicked(java.awt.event.MouseEvent evt) {
+                if (evt.getClickCount() == 2) {
+                    btnLive.doClick();
+                }
+            }
+        });
         JScrollPane clientScroll = new JScrollPane(clientList);
         clientScroll.setBorder(BorderFactory.createLineBorder(LanMonitorTheme.LIGHT_CONTENT));
         leftPanel.add(clientScroll, BorderLayout.CENTER);
@@ -177,6 +206,12 @@ public class DashboardPanel extends JPanel {
             // Định dạng từ server: SUSPICIOUS:clientId|pcName|payload
             String payload = message.substring("SUSPICIOUS:".length());
             SwingUtilities.invokeLater(() -> addSuspiciousAlert(payload));
+        } else if (message.startsWith("SAVE_FRAME_OK:")) {
+            String fileName = message.substring("SAVE_FRAME_OK:".length());
+            SwingUtilities.invokeLater(() -> {
+                lblStatus.setForeground(LanMonitorTheme.GREEN_BTN);
+                lblStatus.setText("Đã lưu ảnh minh chứng: images/" + fileName);
+            });
         }
     }
 
@@ -273,14 +308,17 @@ public class DashboardPanel extends JPanel {
                     String id = String.valueOf(c.get("id"));
                     String ip = String.valueOf(c.get("ip"));
                     String pcName = String.valueOf(c.get("pcName"));
-                    clientListModel.addElement("Máy: " + pcName + " - IP: " + ip + " [" + id + "]");
+                    clientListModel.addElement("●  " + pcName + "   |   IP: " + ip + "  (" + id + ")");
                 }
                 lblCount.setText(clients.size() + " máy");
                 if (prevSelectedIdx >= 0 && prevSelectedIdx < clients.size()) {
                     clientList.setSelectedIndex(prevSelectedIdx);
                 }
             }
-            lblStatus.setText("Cập nhật lúc: " + new SimpleDateFormat("HH:mm:ss").format(new Date()));
+            if (!lblStatus.getText().startsWith("Đã lưu ảnh")) {
+                lblStatus.setForeground(LanMonitorTheme.TEXT_MUTED);
+                lblStatus.setText("Cập nhật lúc: " + new SimpleDateFormat("HH:mm:ss").format(new Date()));
+            }
         } catch (Exception e) {
             lblStatus.setText("Lỗi xử lý dữ liệu: " + e.getMessage());
         }

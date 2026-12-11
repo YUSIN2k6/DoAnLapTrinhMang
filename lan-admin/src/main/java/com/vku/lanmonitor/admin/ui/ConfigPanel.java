@@ -24,7 +24,7 @@ public class ConfigPanel extends JPanel {
         setBackground(LanMonitorTheme.LIGHT_BG);
         setBorder(BorderFactory.createEmptyBorder(15, 15, 15, 15));
 
-        JLabel lblTitle = new JLabel("Cau hinh Whitelist - Danh sach app duoc phep");
+        JLabel lblTitle = new JLabel("Cấu hình Whitelist - Danh sách ứng dụng được phép");
         lblTitle.setFont(LanMonitorTheme.FONT_TITLE);
         add(lblTitle, BorderLayout.NORTH);
 
@@ -36,13 +36,13 @@ public class ConfigPanel extends JPanel {
         JScrollPane scroll = new JScrollPane(txtWhitelist);
         scroll.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createLineBorder(LanMonitorTheme.LIGHT_CONTENT),
-                BorderFactory.createTitledBorder("Nhap cac keyword, cach nhau boi dau phay (,)")));
+                BorderFactory.createTitledBorder("Nhập các từ khóa ứng dụng hợp lệ, cách nhau bởi dấu phẩy (,)")));
         add(scroll, BorderLayout.CENTER);
 
         JPanel south = new JPanel(new FlowLayout(FlowLayout.CENTER, 15, 10));
         south.setOpaque(false);
-        JButton btnLoad = LanMonitorTheme.createSecondaryButton("Tai lai");
-        JButton btnSave = LanMonitorTheme.createPrimaryButton("Luu & Ap dung", LanMonitorTheme.GREEN_BTN);
+        JButton btnLoad = LanMonitorTheme.createSecondaryButton("Tải lại");
+        JButton btnSave = LanMonitorTheme.createPrimaryButton("Lưu & Áp dụng", LanMonitorTheme.GREEN_BTN);
 
         lblStatus = new JLabel(" ");
         lblStatus.setForeground(LanMonitorTheme.BLUE_BTN);
@@ -65,17 +65,17 @@ public class ConfigPanel extends JPanel {
             String csv = message.substring("RES_WHITELIST:".length());
             SwingUtilities.invokeLater(() -> {
                 txtWhitelist.setText(csv);
-                lblStatus.setText("Da tai " + csv.split(",").length + " muc");
+                lblStatus.setText("Đã tải " + csv.split(",").length + " mục");
                 lblStatus.setForeground(LanMonitorTheme.BLUE_BTN);
             });
         } else if (message.startsWith("UPDATE_WHITELIST_OK")) {
             SwingUtilities.invokeLater(() -> {
-                lblStatus.setText("Da luu thanh cong");
+                lblStatus.setText("Đã lưu thành công");
                 lblStatus.setForeground(LanMonitorTheme.GREEN_BTN);
             });
         } else if (message.startsWith("UPDATE_WHITELIST_FAIL")) {
             SwingUtilities.invokeLater(() -> {
-                lblStatus.setText("Loi: " + message.substring(22));
+                lblStatus.setText("Lỗi: " + message.substring(22));
                 lblStatus.setForeground(LanMonitorTheme.RED_BTN);
             });
         }
@@ -84,7 +84,7 @@ public class ConfigPanel extends JPanel {
     private void saveWhitelist() {
         String text = txtWhitelist.getText().trim();
         if (text.isEmpty()) {
-            JOptionPane.showMessageDialog(this, "Danh sach khong duoc de trong!");
+            JOptionPane.showMessageDialog(this, "Danh sách không được để trống!");
             return;
         }
         String csv = String.join(",", Arrays.stream(text.split("[,\\n]"))
@@ -92,8 +92,8 @@ public class ConfigPanel extends JPanel {
                 .filter(s -> !s.isEmpty())
                 .toArray(String[]::new));
         int c = JOptionPane.showConfirmDialog(this,
-                "Luu va ap dung whitelist?\nNoi dung:\n" + csv,
-                "Xac nhan", JOptionPane.YES_NO_OPTION);
+                "Lưu và áp dụng whitelist?\nNội dung:\n" + csv,
+                "Xác nhận", JOptionPane.YES_NO_OPTION);
         if (c == JOptionPane.YES_OPTION) {
             tcpClient.sendCommand("UPDATE_WHITELIST_CONFIG:" + csv);
         }

@@ -14,12 +14,15 @@ public class ClientApp {
             pcName = System.getProperty("user.name", "Client_PC");
         }
 
-        // 2. Lấy IP từ tham số truyền vào, nếu không có thì mặc định localhost
-        String serverIp = (args.length > 0) ? args[0] : "localhost";
+        // 2. Lấy IP và Mã SV (nếu có) từ tham số truyền vào
+        String serverIp = (args.length > 0 && !args[0].isBlank()) ? args[0] : "localhost";
+        String displayId = (args.length > 1 && !args[1].isBlank())
+                ? args[1].trim() + " (" + pcName + ")"
+                : pcName;
         int serverPort = 9999;
 
         // 3. Khởi động luồng giám sát
-        SocketClientService clientService = new SocketClientService(serverIp, serverPort, pcName);
+        SocketClientService clientService = new SocketClientService(serverIp, serverPort, displayId);
         clientService.start();
     }
 }

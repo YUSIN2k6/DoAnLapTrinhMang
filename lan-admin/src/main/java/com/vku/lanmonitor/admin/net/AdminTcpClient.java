@@ -15,6 +15,8 @@ public class AdminTcpClient {
     private Thread readerThread;
     private volatile boolean isConnected = false;
     private volatile boolean shouldStop = false;
+    private String connectedHost = "localhost";
+    private int connectedPort = 9999;
 
     public AdminTcpClient() {
     }
@@ -25,6 +27,8 @@ public class AdminTcpClient {
         }
         
         socket = new Socket(host, port);
+        this.connectedHost = host;
+        this.connectedPort = port;
         out = new PrintWriter(socket.getOutputStream(), true, StandardCharsets.UTF_8);
         in = new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8));
         isConnected = true;
@@ -71,6 +75,14 @@ public class AdminTcpClient {
 
     public boolean isConnected() {
         return isConnected;
+    }
+
+    public String getConnectedHost() {
+        return connectedHost;
+    }
+
+    public int getConnectedPort() {
+        return connectedPort;
     }
 
     private void readMessages() {

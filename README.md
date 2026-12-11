@@ -1,123 +1,107 @@
-Tạo file `README.md` tại thư mục gốc để hướng dẫn người tải về từ GitHub cách chạy dự án.
+# LAN MONITOR & ONLINE EXAM SYSTEM (HỆ THỐNG THI VÀ GIÁM SÁT PHÒNG MÁY LAN)
 
-```markdown
-# LAN Monitor
+Hệ thống quản lý phòng máy và tổ chức thi trắc nghiệm trực tuyến trong mạng cục bộ (LAN), tích hợp cơ chế phát hiện gian lận và giám sát thời gian thực qua giao thức TCP Socket.
 
-Hệ thống giám sát và quản lý phòng máy trong mạng LAN. Dự án gồm nhiều module riêng biệt để thực hiện việc điều phối, giám sát, quản lý bài thi và theo dõi hoạt động của các máy trạm trong cùng một mạng nội bộ.
+---
 
-## 1. Cấu trúc dự án
+## 1. Cấu trúc các phân hệ (Modules)
 
-| Module | Mô tả | Công nghệ |
-| --- | --- | --- |
-| `lan-server` | Trung tâm điều phối (Hub). Nhận kết nối từ `lan-admin`, `lan-student`, `lan-client` và xử lý các lệnh trong mạng LAN. | Spring Boot 4.1.1, Java 21, TCP Socket |
-| `lan-admin` | Ứng dụng quản trị giao diện Swing. Dùng để khởi động server, quản lý máy trạm, quản lý đề thi, xem livestream/webcam, gửi thông báo,... | Java Swing, Java 17, Maven |
-| `lan-student` | Ứng dụng dành cho sinh viên/học sinh. Dùng để đăng nhập, làm bài thi trắc nghiệm. | Java, Maven |
-| `lan-client` | Ứng dụng giám sát phía client (Anti-cheat). Chạy ngầm trên máy trạm để hỗ trợ giám sát theo yêu cầu của Admin. | Java, Maven |
-| `lan-launcher` | Trình khởi động tích hợp, giúp khởi động nhanh các thành phần của hệ thống. | Java, Maven |
+| Phân hệ (Module) | Vai trò & Trách nhiệm | Công nghệ |
+| :--- | :--- | :--- |
+| **`lan-server`** | **Máy chủ trung tâm (Server Hub):** Mở `ServerSocket` cổng `9999`, quản lý phiên kết nối đa luồng (`ThreadPool`), xác thực tài khoản, chấm thi trắc nghiệm và điều phối dữ liệu vi phạm. | Java 21, Spring Boot, TCP Socket |
+| **`lan-admin`** | **Bảng điều khiển Giám thị:** Dành cho cán bộ coi thi để quan sát trạng thái máy trạm trực tuyến, nhận cảnh báo vi phạm thẻ đỏ, xem màn hình trực tiếp, chụp ảnh minh chứng và quản lý đề thi. | Java Swing (Modern UI), Maven |
+| **`lan-student`** | **Giao diện Làm bài thi Sinh viên:** Đăng nhập mã số sinh viên, nhận đề thi từ Server, đếm ngược thời gian, bảng điều hướng câu hỏi trực quan và nộp bài tự động chấm điểm. | Java Swing (Modern UI), Maven |
+| **`lan-client`** | **Tiến trình Giám sát ngầm (Client Agent):** Tự động chạy ẩn dưới nền máy sinh viên (`javaw`), định kỳ 1 giây quét tiêu đề cửa sổ (qua Windows JNA) đối chiếu với `Whitelist`, phát hiện chuyển tab lạ và chụp ảnh màn hình bằng Java Robot. | Java, Windows JNA, Robot API |
+| **`launcher`** | **Trình khởi chạy Windows GUI (`.exe`):** Khởi động ngầm toàn bộ hệ thống qua `javaw.exe` hoàn toàn không bật cửa sổ Console đen. | C# WinForms (`/target:winexe`) |
+
+---
 
 ## 2. Yêu cầu môi trường
 
-Trước khi chạy dự án, cần cài đặt các công cụ sau:
+- **Hệ điều hành:** Windows 10/11 (hỗ trợ thư viện JNA quét cửa sổ hệ điều hành và trình chạy `.exe`).
+- **Java Development Kit (JDK):**
+  - Khuyến nghị: Cài đặt **JDK 21** (tương thích toàn bộ hệ thống từ `lan-server` đến các máy trạm).
+  - Tối thiểu: JDK 21 cho máy chủ `lan-server`, JDK 17 trở lên cho máy trạm (`lan-admin`, `lan-student`, `lan-client`).
 
-- **JDK**: 
-  - `lan-server` yêu cầu **Java 21**
-  - `lan-admin`, `lan-student`, `lan-client`, `lan-launcher` yêu cầu **Java 17** trở lên
-- **Maven**: Đã có sẵn `mvnw`/`mvnw.cmd` trong từng module nên không bắt buộc cài đặt Maven toàn cục
-- **Hệ điều hành**: Ưu tiên chạy trên **Windows** (do dự án có sử dụng một số logic liên quan đến tiến trình/thiết bị cục bộ)
+---
 
-## 3. Cài đặt và build
+## 3. Cách 1: Khởi động nhanh bằng File thực thi (.exe) — Không bật Console [KHUYÊN DÙNG]
 
-Mở terminal tại thư mục gốc `Do_An_Mang/` hoặc vào từng module để build.
+Hệ thống cung cấp sẵn 2 file thực thi Windows GUI (`.exe`) tại thư mục gốc, khởi chạy trực tiếp giao diện đồ họa mượt mà, **hoàn toàn không bật cửa sổ dòng lệnh (Console/CMD)**:
 
-### Build toàn bộ từng module
+### Bước 1: Khởi động Phía Giám thị & Máy chủ (`RunServer.exe`)
+Nhấp đúp chuột vào file **`RunServer.exe`**:
+- Trình khởi chạy sẽ tự động kiểm tra và bật ngầm **Server Hub** tại cổng `9999` (bằng `javaw.exe`).
+- Ngay khi cổng `9999` sẵn sàng, giao diện **LAN Admin Dashboard** (Giám thị) sẽ tự động mở lên.
+- **Thông tin đăng nhập mặc định:**
+  - **Tài khoản:** `admin`
+  - **Mật khẩu:** `123456`
+  - **Server IP:** `localhost` (hoặc IP LAN của máy chủ nếu đăng nhập từ máy khác).
+
+> **Lưu ý khi tắt hệ thống:** Vì Server chạy ẩn hoàn toàn không có cửa sổ Console, khi đóng giao diện Giám thị (`Admin Dashboard`), bạn có thể chọn **"Yes"** ở hộp thoại thoát (hoặc bấm nút **"Tắt Server"** trên thanh công cụ) để tắt luôn tiến trình Server ngầm.
+
+### Bước 2: Khởi động Phía Sinh viên (`Quiz.exe`)
+Trên máy trạm của thí sinh, nhấp đúp chuột vào file **`Quiz.exe`**:
+- Giao diện đăng nhập thi trắc nghiệm sẽ hiển thị ngay lập tức (không có cửa sổ Console).
+- Nhập thông tin:
+  - **Mã số sinh viên:** Nhập mã thí sinh (ví dụ: `SV01`, `24ITB217`...).
+  - **Mật khẩu phòng thi:** `123456`
+  - **Địa chỉ IP Máy chủ:** Nhập IP LAN của máy chủ Server (ví dụ: `192.168.1.100`, hoặc `localhost` nếu thử nghiệm trên cùng 1 máy).
+- Ngay khi đăng nhập thành công, hệ thống tự động kích hoạt ngầm tiến trình giám sát chống gian lận (`lan-client`) bằng `javaw.exe` và tự động đóng tiến trình này khi sinh viên thoát ứng dụng thi.
+
+---
+
+## 4. Cách 2: Khởi động thủ công bằng dòng lệnh (Command Line)
+
+Nếu muốn chạy từng phân hệ qua Terminal để theo dõi log trực tiếp:
 
 ```bash
-# 1. Build lan-server
+# 1. Khởi động Máy chủ (Yêu cầu Java 21)
+java -jar lan-server/target/lan-server-0.0.3-SNAPSHOT.jar
+
+# 2. Khởi động Bảng điều khiển Giám thị (Admin)
+javaw -jar lan-admin/target/lan-admin-1.0.1-jar-with-dependencies.jar
+
+# 3. Khởi động Ứng dụng thi của Sinh viên (Student)
+javaw -jar lan-student/target/lan-student-1.0.1-jar-with-dependencies.jar
+```
+
+---
+
+## 5. Hướng dẫn Build lại dự án từ mã nguồn
+
+### Build các phân hệ Java (Maven)
+```bash
+# 1. Build lan-server (JDK 21)
 cd lan-server
-./mvnw.cmd clean package -DskipTests  # Windows
-# hoặc ./mvnw clean package -DskipTests  # Linux/macOS
+mvn clean package -DskipTests
 
 # 2. Build lan-admin
 cd ../lan-admin
-./mvnw.cmd clean package -DskipTests
+mvn clean package -DskipTests
 
 # 3. Build lan-student
 cd ../lan-student
-./mvnw.cmd clean package -DskipTests
+mvn clean package -DskipTests
 
 # 4. Build lan-client
 cd ../lan-client
-./mvnw.cmd clean package -DskipTests
-
-# 5. Build lan-launcher
-cd ../lan-launcher
-./mvnw.cmd clean package -DskipTests
+mvn clean package -DskipTests
 ```
 
-> Sau khi build thành công, file `.jar` sẽ nằm trong thư mục `target/` của từng module.
-
-## 4. Cách chạy dự án
-
-Thứ tự khởi động **bắt buộc**: `lan-server` → sau đó mới chạy `lan-admin`, `lan-student`, `lan-client`.
-
-### Bước 1: Khởi động Server
-
-```bash
-cd lan-server
-# Chạy trực tiếp bằng Maven
-./mvnw.cmd spring-boot:run
-
-# Hoặc chạy file jar sau khi build
-java -jar target/lan-server-0.0.1-SNAPSHOT.jar
+### Build lại 2 file thực thi `.exe` (Windows .NET Framework `csc.exe`)
+```powershell
+C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /target:winexe /optimize+ /win32icon:launcher\server.ico /out:RunServer.exe /r:System.Windows.Forms.dll launcher\RunServer.cs
+C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /target:winexe /optimize+ /win32icon:launcher\quiz.ico /out:Quiz.exe /r:System.Windows.Forms.dll launcher\Quiz.cs
 ```
 
-Mặc định server sẽ lắng nghe tại cổng `9999`.
+---
 
-### Bước 2: Khởi động Admin
+## 6. Kịch bản kiểm thử quy trình thực tế
 
-Có 2 cách:
-
-**Cách A: Chạy file jar đã build**
-
-```bash
-cd lan-admin
-java -jar target/lan-admin-1.0.0-jar-with-dependencies.jar
-```
-
-**Cách B: Chạy từ IDE**  
-Mở module `lan-admin` bằng IntelliJ IDEA/NetBeans/Eclipse và chạy class `com.vku.lanmonitor.admin.AdminApp`.
-
-Khi mở giao diện Admin, bạn có thể:
-
-- **Khởi động Server trực tiếp từ màn hình đăng nhập/Dashboard** nếu server chưa chạy.
-- **Đăng nhập** với thông tin mặc định: `admin` / `123456` (có thể thay đổi tùy theo cấu hình server).
-
-### Bước 3: Khởi động Student và Client
-
-```bash
-# lan-student
-cd lan-student
-java -jar target/lan-student-1.0.0-jar-with-dependencies.jar
-
-# lan-client
-cd lan-client
-java -jar target/lan-client-1.0.0-jar-with-dependencies.jar
-```
-
-Hoặc khởi động đồng loạt từ giao diện `lan-admin` thông qua panel **"APP LAUNCHER"** (nút *"KHỞI ĐỘNG TẤT CẢ"*).
-
-## 5. Cấu hình nhanh
-
-- **Cổng TCP**: `9999` (được sử dụng giữa các client và server)
-- **Kết nối từ Admin**: `localhost:9999` (mặc định trên màn hình đăng nhập)
-- **Tài khoản Admin mặc định**: `admin` / `123456`
-
-> Nếu chạy trên nhiều máy trong cùng mạng LAN, cần thay `localhost` bằng IP của máy chạy `lan-server` trên các máy trạm.
-
-## 6. Lưu ý khi up lên GitHub
-
-- Các thư mục `target/` đã được build sẽ không cần commit (nên thêm vào `.gitignore`).
-- Chỉ cần commit source code, file `pom.xml`, `mvnw`, `mvnw.cmd` và tài liệu hướng dẫn.
-- Đảm bảo người tải về cài đúng phiên bản JDK tương ứng với từng module.
-- Nếu dùng trên mạng LAN thực tế, cần mở port `9999` trên tường lửa của máy chủ server.
-```
+1. **Khởi động Giám thị:** Chạy **`RunServer.exe`** $\rightarrow$ Nhấn **ĐĂNG NHẬP** (`admin` / `123456`).
+2. **Thí sinh vào phòng thi:** Chạy **`Quiz.exe`** $\rightarrow$ Nhập MSSV, mật khẩu `123456` và IP Server $\rightarrow$ Máy trạm lập tức xuất hiện trạng thái **Online (`●`)** trên danh sách của Giám thị.
+3. **Làm bài thi trắc nghiệm:** Sinh viên chọn đề thi trong phòng chờ $\rightarrow$ Chọn đáp án, theo dõi tiến độ trên bảng câu hỏi $\rightarrow$ Nhấn **NỘP BÀI THI** $\rightarrow$ Xem điểm số, đáp án đối chiếu và giải thích chi tiết.
+4. **Kiểm tra chống gian lận & Chụp ảnh minh chứng:**
+   - Khi sinh viên mở trình duyệt web (Google Chrome, Edge...) hoặc phần mềm ngoài danh mục `Whitelist`, cột bên phải của Giám thị lập tức hiện **Thẻ cảnh báo đỏ** kèm thời gian và tên cửa sổ vi phạm.
+   - Giám thị nhấp đúp vào máy sinh viên để **Xem màn hình trực tiếp (Livestream)** hoặc nhấn **"Chụp ảnh"** để lưu ảnh bằng chứng vi phạm vào thư mục `images/`.

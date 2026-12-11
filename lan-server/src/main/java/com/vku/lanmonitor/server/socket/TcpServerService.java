@@ -175,7 +175,27 @@ public class TcpServerService implements CommandLineRunner {
                 } else if (line.startsWith("SEND_ALERT:")) {
                     handleSendAlert(payload(line, "SEND_ALERT:"));
                 } else if (line.startsWith("SAVE_FRAME:")) {
-                    requestCapture(resolveClientId(payload(line, "SAVE_FRAME:")));
+                    String resolved = resolveClientId(payload(line, "SAVE_FRAME:"));
+                    if (resolved != null) {
+                        requestCapture(resolved);
+                        broadcastService.sendToClient(resolved, "CAPTURE_SCREEN");
+                    } else {
+                        out.println("CAPTURE_FAIL:not_found");
+                    }
+                } else if (line.startsWith("SHUTDOWN_SERVER")) {
+                    if (!"ADMIN".equals(role)) {
+                        out.println("ERROR:admin_required");
+                        return;
+                    }
+                    out.println("SERVER_SHUTTING_DOWN");
+                    new Thread(() -> {
+                        try {
+                            Thread.sleep(200);
+                        } catch (InterruptedException ignored) {
+                        }
+                        stopServer();
+                        System.exit(0);
+                    }, "ServerShutdownThread").start();
                 } else if (line.startsWith("REQ_WHITELIST")) {
                     out.println("RES_WHITELIST:" + String.join(",", loadWhitelist()));
                 } else if (line.startsWith("UPDATE_WHITELIST_CONFIG:")) {
@@ -351,6 +371,11 @@ public class TcpServerService implements CommandLineRunner {
                     java.nio.file.Path filePath = safeResolve(Paths.get("images"), fName);
                     if (filePath != null) {
                         Files.write(filePath, Base64.getDecoder().decode(base64Image));
+                        broadcastService.broadcastToAdmins("SAVE_FRAME_OK:" + fName);
+                        String timeStr = new java.text.SimpleDateFormat("HH:mm dd/MM/yyyy").format(new java.util.Date());
+                        ClientSession cs = activeClients.get(clientId);
+                        String pc = cs != null ? cs.getPcName() : clientId;
+                        broadcastService.broadcastToAdmins("SERVER_LOG:" + timeStr + " Đã lưu ảnh minh chứng máy " + pc + ": images/" + fName);
                     } else {
                         log.warn("Rejected unsafe file path for client: {}", clientId);
                     }
@@ -437,7 +462,11 @@ public class TcpServerService implements CommandLineRunner {
         } catch (Exception e) {
             log.error("Lỗi đọc whitelist: ", e);
         }
-        return Arrays.asList("Bài Thi Trắc Nghiệm", "Word", "Calculator", "Excel");
+        return Arrays.asList(
+                "Bài Thi Trắc Nghiệm", "Word", "Calculator", "Excel",
+                "LAN Monitor", "Phòng chờ - LAN Monitor", "Đăng nhập - LAN Monitor",
+                "Làm bài thi - LAN Monitor", "Kết quả bài thi - LAN Monitor",
+                "Xác nhận", "Thông báo");
     }
 
     private static String payload(String line, String prefix) {

@@ -51,6 +51,9 @@ public class AdminLoginFrame extends JFrame {
 
             @Override
             public void windowClosing(WindowEvent e) {
+                if (statusCheckTimer != null) {
+                    statusCheckTimer.stop();
+                }
                 if (tcpClient != null) {
                     tcpClient.disconnect();
                 }
@@ -106,7 +109,7 @@ public class AdminLoginFrame extends JFrame {
 
         // ---- Start Server Button — Energy Green Ki ----
         btnStartServer = LanMonitorTheme.createKiButton(
-                "KHOI DONG SERVER",
+                "KHỞI ĐỘNG SERVER",
                 LanMonitorTheme.GREEN_BTN,
                 new Color(0x16, 0xA3, 0x4A));
         btnStartServer.setAlignmentX(Component.CENTER_ALIGNMENT);
@@ -169,7 +172,7 @@ public class AdminLoginFrame extends JFrame {
 
         // ---- Button Login — Kamehameha Orange Gradient ----
         btnLogin = LanMonitorTheme.createKiButton(
-                "DANG NHAP",
+                "ĐĂNG NHẬP",
                 LanMonitorTheme.PURPLE_HEADER,
                 new Color(0xEA, 0x58, 0x0C));
         btnLogin.setFont(LanMonitorTheme.FONT_BOLD.deriveFont(15f));
@@ -229,6 +232,7 @@ public class AdminLoginFrame extends JFrame {
     }
 
     private void initServerStatusCheck() {
+        refreshServerStatus();
         statusCheckTimer = new javax.swing.Timer(2000, e -> refreshServerStatus());
         statusCheckTimer.start();
     }
@@ -245,8 +249,12 @@ public class AdminLoginFrame extends JFrame {
                 try {
                     boolean online = get();
                     SwingUtilities.invokeLater(() -> {
-                        serverStatusLabel.setText(online ? "Server: ONLINE" : "Server: OFFLINE");
+                        serverStatusLabel.setText(online ? "● Server: ĐANG HOẠT ĐỘNG (Cổng 9999)" : "● Server: ĐANG TẮT");
                         serverStatusLabel.setForeground(online ? LanMonitorTheme.GREEN_BTN : LanMonitorTheme.RED_BTN);
+                        if (!"Đang khởi động...".equals(btnStartServer.getText())) {
+                            btnStartServer.setEnabled(!online);
+                            btnStartServer.setText(online ? "SERVER ĐÃ SẴN SÀNG" : "KHỞI ĐỘNG SERVER");
+                        }
                     });
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
@@ -277,11 +285,11 @@ public class AdminLoginFrame extends JFrame {
                             try {
                                 boolean online = get();
                                 SwingUtilities.invokeLater(() -> {
-                                    serverStatusLabel.setText(online ? "Server: ONLINE" : "Server: OFFLINE");
+                                    serverStatusLabel.setText(online ? "● Server: ĐANG HOẠT ĐỘNG (Cổng 9999)" : "● Server: ĐANG TẮT");
                                     serverStatusLabel.setForeground(
                                             online ? LanMonitorTheme.GREEN_BTN : LanMonitorTheme.RED_BTN);
-                                    btnStartServer.setEnabled(true);
-                                    btnStartServer.setText("KHOI DONG SERVER");
+                                    btnStartServer.setEnabled(!online);
+                                    btnStartServer.setText(online ? "SERVER ĐÃ SẴN SÀNG" : "KHỞI ĐỘNG SERVER");
                                     if (online) {
                                         enableLoginButton();
                                     }
@@ -313,7 +321,7 @@ public class AdminLoginFrame extends JFrame {
     private void resetStartButton() {
         SwingUtilities.invokeLater(() -> {
             btnStartServer.setEnabled(true);
-            btnStartServer.setText("KHOI DONG SERVER");
+            btnStartServer.setText("KHỞI ĐỘNG SERVER");
         });
     }
 
@@ -380,9 +388,13 @@ public class AdminLoginFrame extends JFrame {
     private void handleServerMessage(String message) {
         SwingUtilities.invokeLater(() -> {
             if (message.startsWith("ADMIN_OK")) {
+                if (statusCheckTimer != null) {
+                    statusCheckTimer.stop();
+                }
                 showStatus("Đăng nhập thành công!", LanMonitorTheme.GREEN_BTN);
+                String user = txtUsername.getText().trim();
                 dispose();
-                new AdminMainFrame(tcpClient);
+                new AdminMainFrame(tcpClient, processManager, user);
             } else if (message.startsWith("ADMIN_FAIL")) {
                 showStatus("Sai tài khoản hoặc mật khẩu", LanMonitorTheme.RED_BTN);
                 btnLogin.setEnabled(true);

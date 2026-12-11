@@ -2,31 +2,34 @@ package com.vku.lanmonitor.student.ui;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.vku.lanmonitor.student.net.StudentTcpClient;
+
 import javax.swing.*;
+import javax.swing.border.EmptyBorder;
+import javax.swing.border.LineBorder;
 import java.awt.*;
 import java.awt.event.*;
 import java.util.*;
 import java.util.List;
 
 public class TakeQuizFrame extends JFrame {
-    // Fields
     private final String quizId;
     private final String studentId;
     private final StudentTcpClient tcpClient;
     private boolean submitted = false;
 
-    // Quiz data (parse từ server)
     private Map<String, Object> quizData;
     private List<Map<String, Object>> questions;
-    private List<String> userAnswers; // "A"/"B"/"C"/"D"/null
+    private List<String> userAnswers;
     private int currentIndex = 0;
     private long startTime;
     private int timeLimitSeconds;
 
-    // UI components
     private JLabel lblTitle;
     private JLabel lblTimer;
+    private JPanel timerBadge;
+    private JLabel lblWarningBanner;
     private JLabel lblQuestionNumber;
+    private JLabel lblProgress;
     private JTextArea txtQuestion;
     private JPanel optionsPanel;
     private ButtonGroup optionsGroup;
@@ -34,150 +37,235 @@ public class TakeQuizFrame extends JFrame {
     private JLabel lblStatus;
     private JButton btnPrev, btnNext, btnSubmit;
     private javax.swing.Timer timer;
-    private List<JRadioButton> currentOptionButtons = new ArrayList<>();
 
     public TakeQuizFrame(String quizId, String studentId, StudentTcpClient sharedClient) {
         super("Làm bài thi - LAN Monitor");
-        System.out.println("[TQ] === TakeQuizFrame constructor START ===");
-        System.out.println("[TQ] quizId=" + quizId + " studentId=" + studentId);
-
         this.quizId = quizId;
         this.studentId = studentId;
         this.tcpClient = sharedClient;
 
         setupFrame();
 
-        // Đổi listener + gửi REQ_QUIZ_DETAIL
         tcpClient.setMessageListener(this::handleServerMessage);
         tcpClient.sendCommand("REQ_QUIZ_DETAIL:" + quizId);
-        System.out.println("[TQ] Sent REQ_QUIZ_DETAIL:" + quizId);
 
         setVisible(true);
-        System.out.println("[TQ] === TakeQuizFrame constructor END ===");
     }
 
     private void setupFrame() {
-        setSize(1000, 700);
+        setSize(1150, 760);
+        setMinimumSize(new Dimension(920, 620));
         setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
         setLocationRelativeTo(null);
         setExtendedState(JFrame.MAXIMIZED_BOTH);
 
-        // Xác nhận khi đóng
         addWindowListener(new WindowAdapter() {
+            @Override
             public void windowClosing(WindowEvent e) {
                 int c = JOptionPane.showConfirmDialog(TakeQuizFrame.this,
-                        "Bạn có chắc muốn thoát? Bài làm sẽ không được lưu.",
-                        "Xác nhận", JOptionPane.YES_NO_OPTION);
+                        "Bạn đang trong quá trình làm bài!\nNếu thoát bây giờ, bài làm sẽ không được lưu. Bạn có chắc muốn thoát?",
+                        "Xác nhận", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
                 if (c == JOptionPane.YES_OPTION) {
-                    if (timer != null)
+                    if (timer != null) {
                         timer.stop();
+                    }
                     dispose();
-                    // Quay lại StudentHomeFrame với sharedClient
                     SwingUtilities.invokeLater(() -> new StudentHomeFrame(studentId, tcpClient).setVisible(true));
                 }
             }
         });
 
-        // Layout chính
-        setLayout(new BorderLayout(5, 5));
+        setLayout(new BorderLayout());
+        getContentPane().setBackground(StudentTheme.BG_LIGHT);
 
-        // NORTH: title + timer
+        // NORTH: Dark Header + Optional Warning Banner
+        JPanel topWrapper = new JPanel(new BorderLayout());
+
         JPanel north = new JPanel(new BorderLayout());
-        north.setBackground(new Color(220, 220, 220));
-        north.setPreferredSize(new Dimension(0, 60));
+        north.setBackground(StudentTheme.DARK_NAVY);
+        north.setBorder(new EmptyBorder(12, 24, 12, 24));
 
-        lblTitle = new JLabel("Đang tải...", SwingConstants.LEFT);
-        lblTitle.setFont(new Font("Arial", Font.BOLD, 16));
-        lblTitle.setBorder(BorderFactory.createEmptyBorder(0, 20, 0, 0));
+        JPanel titleInfo = new JPanel(new GridLayout(2, 1, 0, 2));
+        titleInfo.setOpaque(false);
+        lblTitle = new JLabel("Đang tải đề thi...", SwingConstants.LEFT);
+        lblTitle.setFont(StudentTheme.FONT_TITLE.deriveFont(19f));
+        lblTitle.setForeground(Color.WHITE);
+        JLabel lblCandidate = new JLabel("Thí sinh: " + studentId);
+        lblCandidate.setFont(StudentTheme.FONT_SMALL);
+        lblCandidate.setForeground(StudentTheme.ACCENT_SKY);
+        titleInfo.add(lblTitle);
+        titleInfo.add(lblCandidate);
 
-        lblTimer = new JLabel("00:00", SwingConstants.RIGHT);
-        lblTimer.setFont(new Font("Monospaced", Font.BOLD, 20));
-        lblTimer.setForeground(Color.RED);
-        lblTimer.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 20));
+        timerBadge = new JPanel(new FlowLayout(FlowLayout.CENTER, 10, 6));
+        timerBadge.setBackground(new Color(0x1E, 0x29, 0x3B));
+        timerBadge.setBorder(new LineBorder(StudentTheme.ACCENT_SKY, 1, true));
+        JLabel lblClockTag = new JLabel("THỜI GIAN CÒN LẠI:");
+        lblClockTag.setFont(StudentTheme.FONT_SMALL.deriveFont(Font.BOLD));
+        lblClockTag.setForeground(new Color(0xCB, 0xD5, 0xE1));
+        lblTimer = new JLabel("00:00");
+        lblTimer.setFont(StudentTheme.FONT_TIMER);
+        lblTimer.setForeground(new Color(0x4A, 0xDE, 0x80));
+        timerBadge.add(lblClockTag);
+        timerBadge.add(lblTimer);
 
-        north.add(lblTitle, BorderLayout.WEST);
-        north.add(lblTimer, BorderLayout.EAST);
-        add(north, BorderLayout.NORTH);
+        north.add(titleInfo, BorderLayout.WEST);
+        north.add(timerBadge, BorderLayout.EAST);
+        topWrapper.add(north, BorderLayout.NORTH);
 
-        // CENTER: câu hỏi (LEFT) + navigation (RIGHT)
-        JPanel centerPanel = new JPanel(new BorderLayout(10, 10));
+        lblWarningBanner = new JLabel("⚠ Lưu ý: Thời gian làm bài còn dưới 5 phút! Hãy kiểm tra kỹ các câu trả lời.", SwingConstants.CENTER);
+        lblWarningBanner.setOpaque(true);
+        lblWarningBanner.setBackground(new Color(0xFF, 0xED, 0xD5));
+        lblWarningBanner.setForeground(new Color(0x9A, 0x34, 0x12));
+        lblWarningBanner.setFont(StudentTheme.FONT_BOLD);
+        lblWarningBanner.setBorder(new EmptyBorder(6, 16, 6, 16));
+        lblWarningBanner.setVisible(false);
+        topWrapper.add(lblWarningBanner, BorderLayout.SOUTH);
 
-        // LEFT: câu hỏi + options
-        JPanel questionPanel = new JPanel();
-        questionPanel.setLayout(new BoxLayout(questionPanel, BoxLayout.Y_AXIS));
-        questionPanel.setBorder(BorderFactory.createEmptyBorder(10, 20, 10, 10));
+        add(topWrapper, BorderLayout.NORTH);
 
-        lblQuestionNumber = new JLabel("Câu 1 / N");
-        lblQuestionNumber.setFont(new Font("Arial", Font.BOLD, 14));
-        lblQuestionNumber.setAlignmentX(Component.LEFT_ALIGNMENT);
+        // CENTER: Question Card (LEFT) + Question Palette (RIGHT)
+        JPanel centerPanel = new JPanel(new BorderLayout(16, 16));
+        centerPanel.setBackground(StudentTheme.BG_LIGHT);
+        centerPanel.setBorder(new EmptyBorder(18, 24, 14, 24));
+
+        JPanel questionCard = new JPanel(new BorderLayout(0, 14));
+        questionCard.setBackground(Color.WHITE);
+        questionCard.setBorder(BorderFactory.createCompoundBorder(
+                new LineBorder(StudentTheme.BORDER_LIGHT, 1, true),
+                new EmptyBorder(20, 24, 20, 24)));
+
+        JPanel qHeader = new JPanel(new BorderLayout());
+        qHeader.setOpaque(false);
+        lblQuestionNumber = new JLabel("Câu 1 / --");
+        lblQuestionNumber.setFont(StudentTheme.FONT_SUBTITLE.deriveFont(17f));
+        lblQuestionNumber.setForeground(StudentTheme.PRIMARY_BLUE);
+
+        lblProgress = new JLabel("Đã trả lời: 0 / 0 câu");
+        lblProgress.setFont(StudentTheme.FONT_BOLD);
+        lblProgress.setForeground(StudentTheme.TEXT_MUTED);
+        qHeader.add(lblQuestionNumber, BorderLayout.WEST);
+        qHeader.add(lblProgress, BorderLayout.EAST);
+        questionCard.add(qHeader, BorderLayout.NORTH);
+
+        JPanel qBody = new JPanel(new BorderLayout(0, 16));
+        qBody.setOpaque(false);
 
         txtQuestion = new JTextArea();
         txtQuestion.setLineWrap(true);
         txtQuestion.setWrapStyleWord(true);
         txtQuestion.setEditable(false);
-        txtQuestion.setFont(new Font("Arial", Font.PLAIN, 15));
-        txtQuestion.setBackground(new Color(245, 245, 245));
-        txtQuestion.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+        txtQuestion.setFont(new Font("Segoe UI", Font.BOLD, 16));
+        txtQuestion.setForeground(StudentTheme.TEXT_DARK);
+        txtQuestion.setBackground(new Color(0xF8, 0xFA, 0xFC));
+        txtQuestion.setBorder(new EmptyBorder(14, 16, 14, 16));
 
         JScrollPane questionScroll = new JScrollPane(txtQuestion);
-        questionScroll.setPreferredSize(new Dimension(600, 150));
-        questionScroll.setAlignmentX(Component.LEFT_ALIGNMENT);
+        questionScroll.setPreferredSize(new Dimension(600, 130));
+        questionScroll.setBorder(new LineBorder(new Color(0xE2, 0xE8, 0xF0), 1, true));
+        qBody.add(questionScroll, BorderLayout.NORTH);
 
         optionsPanel = new JPanel();
         optionsPanel.setLayout(new BoxLayout(optionsPanel, BoxLayout.Y_AXIS));
-        optionsPanel.setAlignmentX(Component.LEFT_ALIGNMENT);
         optionsPanel.setBackground(Color.WHITE);
-        optionsPanel.setBorder(BorderFactory.createEmptyBorder(10, 0, 10, 0));
 
-        questionPanel.add(lblQuestionNumber);
-        questionPanel.add(Box.createVerticalStrut(10));
-        questionPanel.add(questionScroll);
-        questionPanel.add(Box.createVerticalStrut(15));
-        questionPanel.add(optionsPanel);
+        JScrollPane optionsScroll = new JScrollPane(optionsPanel);
+        optionsScroll.setBorder(null);
+        optionsScroll.getVerticalScrollBar().setUnitIncrement(14);
+        qBody.add(optionsScroll, BorderLayout.CENTER);
 
-        // RIGHT: navigation grid
-        JPanel navPanel = new JPanel();
-        navPanel.setLayout(new BorderLayout());
-        navPanel.setBorder(BorderFactory.createTitledBorder("Bảng câu hỏi"));
-        navPanel.setPreferredSize(new Dimension(220, 0));
+        questionCard.add(qBody, BorderLayout.CENTER);
 
-        navigationGrid = new JPanel();
-        navigationGrid.setLayout(new GridLayout(0, 5, 5, 5));
-        JScrollPane navScroll = new JScrollPane(navigationGrid);
-        navPanel.add(navScroll, BorderLayout.CENTER);
+        // Navigation Buttons inside bottom of Question Card
+        JPanel navBtnRow = new JPanel(new BorderLayout());
+        navBtnRow.setOpaque(false);
+        navBtnRow.setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, new Color(0xE2, 0xE8, 0xF0)));
 
-        centerPanel.add(questionPanel, BorderLayout.CENTER);
-        centerPanel.add(navPanel, BorderLayout.EAST);
-        add(centerPanel, BorderLayout.CENTER);
-
-        // SOUTH: navigation buttons + status
-        JPanel southOuter = new JPanel(new BorderLayout());
-
-        JPanel south = new JPanel(new FlowLayout(FlowLayout.CENTER, 10, 10));
-        btnPrev = new JButton("← Câu trước");
-        btnNext = new JButton("Câu sau →");
-        btnSubmit = new JButton("Nộp bài");
-        btnSubmit.setBackground(new Color(50, 150, 50));
-        btnSubmit.setForeground(Color.WHITE);
-        btnSubmit.setOpaque(true);
-        btnSubmit.setBorderPainted(false);
-
+        JPanel leftRightBtns = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 12));
+        leftRightBtns.setOpaque(false);
+        btnPrev = StudentTheme.createSecondaryButton("←  Câu trước");
+        btnNext = StudentTheme.createPrimaryButton("Câu tiếp theo  →", StudentTheme.PRIMARY_BLUE);
         btnPrev.addActionListener(e -> showQuestion(currentIndex - 1));
         btnNext.addActionListener(e -> showQuestion(currentIndex + 1));
+        leftRightBtns.add(btnPrev);
+        leftRightBtns.add(btnNext);
+        navBtnRow.add(leftRightBtns, BorderLayout.WEST);
+
+        questionCard.add(navBtnRow, BorderLayout.SOUTH);
+
+        // RIGHT: Question Palette Card
+        JPanel navCard = new JPanel(new BorderLayout(0, 12));
+        navCard.setBackground(Color.WHITE);
+        navCard.setPreferredSize(new Dimension(275, 0));
+        navCard.setBorder(BorderFactory.createCompoundBorder(
+                new LineBorder(StudentTheme.BORDER_LIGHT, 1, true),
+                new EmptyBorder(16, 16, 16, 16)));
+
+        JLabel navTitle = new JLabel("Danh sách câu hỏi");
+        navTitle.setFont(StudentTheme.FONT_SUBTITLE);
+        navTitle.setForeground(StudentTheme.TEXT_DARK);
+        navCard.add(navTitle, BorderLayout.NORTH);
+
+        navigationGrid = new JPanel(new GridLayout(0, 5, 6, 6));
+        navigationGrid.setOpaque(false);
+
+        JPanel gridAnchor = new JPanel(new BorderLayout());
+        gridAnchor.setBackground(Color.WHITE);
+        gridAnchor.add(navigationGrid, BorderLayout.NORTH);
+
+        JScrollPane navScroll = new JScrollPane(gridAnchor);
+        navScroll.setBorder(null);
+        navScroll.getVerticalScrollBar().setUnitIncrement(12);
+        navCard.add(navScroll, BorderLayout.CENTER);
+
+        // Legend + Submit button at bottom of Palette
+        JPanel paletteSouth = new JPanel(new BorderLayout(0, 12));
+        paletteSouth.setOpaque(false);
+
+        JPanel legend = new JPanel(new GridLayout(3, 1, 2, 4));
+        legend.setOpaque(false);
+        legend.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(1, 0, 1, 0, new Color(0xE2, 0xE8, 0xF0)),
+                new EmptyBorder(8, 2, 8, 2)));
+        legend.add(createLegendItem(StudentTheme.GREEN, "Đã chọn đáp án"));
+        legend.add(createLegendItem(StudentTheme.PRIMARY_BLUE, "Câu đang xem"));
+        legend.add(createLegendItem(new Color(0xCBD5E1), "Chưa trả lời"));
+
+        btnSubmit = StudentTheme.createPrimaryButton("NỘP BÀI THI", StudentTheme.GREEN);
+        btnSubmit.setFont(StudentTheme.FONT_SUBTITLE);
         btnSubmit.addActionListener(e -> confirmSubmit());
 
-        south.add(btnPrev);
-        south.add(btnNext);
-        south.add(btnSubmit);
+        paletteSouth.add(legend, BorderLayout.NORTH);
+        paletteSouth.add(btnSubmit, BorderLayout.SOUTH);
+        navCard.add(paletteSouth, BorderLayout.SOUTH);
 
-        lblStatus = new JLabel("Đang tải đề thi...", SwingConstants.CENTER);
+        centerPanel.add(questionCard, BorderLayout.CENTER);
+        centerPanel.add(navCard, BorderLayout.EAST);
+        add(centerPanel, BorderLayout.CENTER);
+
+        // SOUTH: Status Bar
+        lblStatus = new JLabel("Đang tải nội dung câu hỏi...", SwingConstants.LEFT);
         lblStatus.setOpaque(true);
-        lblStatus.setBackground(new Color(255, 255, 200));
-        lblStatus.setPreferredSize(new Dimension(0, 30));
+        lblStatus.setBackground(Color.WHITE);
+        lblStatus.setForeground(StudentTheme.TEXT_MUTED);
+        lblStatus.setFont(StudentTheme.FONT_SMALL);
+        lblStatus.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(1, 0, 0, 0, StudentTheme.BORDER_LIGHT),
+                new EmptyBorder(6, 24, 6, 24)));
+        add(lblStatus, BorderLayout.SOUTH);
+    }
 
-        southOuter.add(south, BorderLayout.CENTER);
-        southOuter.add(lblStatus, BorderLayout.SOUTH);
-        add(southOuter, BorderLayout.SOUTH);
+    private JPanel createLegendItem(Color dotColor, String text) {
+        JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        row.setOpaque(false);
+        JPanel box = new JPanel();
+        box.setBackground(dotColor);
+        box.setPreferredSize(new Dimension(12, 12));
+        JLabel lbl = new JLabel(text);
+        lbl.setFont(StudentTheme.FONT_SMALL);
+        lbl.setForeground(StudentTheme.TEXT_MUTED);
+        row.add(box);
+        row.add(lbl);
+        return row;
     }
 
     private void handleServerMessage(String message) {
@@ -201,7 +289,12 @@ public class TakeQuizFrame extends JFrame {
                 rf.setVisible(true);
             });
         } else if (message.startsWith("SUBMIT_FAIL")) {
-            SwingUtilities.invokeLater(() -> lblStatus.setText("Lỗi nộp bài: " + message.substring(11)));
+            SwingUtilities.invokeLater(() -> {
+                submitted = false;
+                btnSubmit.setEnabled(true);
+                lblStatus.setForeground(StudentTheme.RED);
+                lblStatus.setText("Lỗi nộp bài: " + message.substring(11));
+            });
         }
     }
 
@@ -213,12 +306,12 @@ public class TakeQuizFrame extends JFrame {
 
             questions = (List<Map<String, Object>>) quizData.get("data");
             if (questions == null || questions.isEmpty()) {
-                JOptionPane.showMessageDialog(this, "Đề thi không có câu hỏi!");
+                JOptionPane.showMessageDialog(this, "Đề thi hiện chưa có câu hỏi nào!");
                 dispose();
+                new StudentHomeFrame(studentId, tcpClient).setVisible(true);
                 return;
             }
 
-            // Xáo trộn nếu cần
             Boolean isRandom = (Boolean) quizData.get("isRandom");
             if (Boolean.TRUE.equals(isRandom)) {
                 Collections.shuffle(questions);
@@ -227,32 +320,26 @@ public class TakeQuizFrame extends JFrame {
             int n = questions.size();
             userAnswers = new ArrayList<>(Collections.nCopies(n, null));
 
-            // Timer
             Object tlObj = quizData.get("timeLimit");
             int timeLimit = tlObj instanceof Number ? ((Number) tlObj).intValue() : 15;
             timeLimitSeconds = timeLimit * 60;
 
-            // Title
             String quizName = String.valueOf(quizData.get("name"));
             lblTitle.setText("Bài thi: " + quizName);
+            lblTimer.setText(String.format("%02d:00", timeLimit));
 
-            // Build navigation grid
             buildNavigationGrid(n);
 
-            // Show first question
             currentIndex = 0;
             showQuestion(0);
 
-            // Start timer
             startTime = System.currentTimeMillis();
             startTimer();
 
-            lblStatus.setText("Đang làm bài. Thời gian: " + timeLimit + " phút");
-            System.out.println("[DEBUG] Loaded quiz with " + n + " questions, timeLimit=" + timeLimit);
-
+            lblStatus.setText("Đang trong thời gian làm bài  •  Thời lượng: " + timeLimit + " phút  •  Tổng số: " + n + " câu hỏi");
         } catch (Exception e) {
-            e.printStackTrace();
-            lblStatus.setText("Lỗi parse: " + e.getMessage());
+            lblStatus.setForeground(StudentTheme.RED);
+            lblStatus.setText("Lỗi tải đề thi: " + e.getMessage());
         }
     }
 
@@ -260,9 +347,43 @@ public class TakeQuizFrame extends JFrame {
         navigationGrid.removeAll();
         for (int i = 0; i < n; i++) {
             final int idx = i;
-            JButton btn = new JButton(String.valueOf(i + 1));
-            btn.setMargin(new Insets(2, 2, 2, 2));
-            btn.setFont(new Font("Arial", Font.PLAIN, 11));
+            JButton btn = new JButton(String.valueOf(i + 1)) {
+                @Override
+                protected void paintComponent(Graphics g) {
+                    Graphics2D g2 = (Graphics2D) g.create();
+                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                    boolean answered = userAnswers != null && idx < userAnswers.size() && userAnswers.get(idx) != null;
+                    boolean current = (idx == currentIndex);
+
+                    if (answered) {
+                        g2.setColor(StudentTheme.GREEN);
+                    } else if (current) {
+                        g2.setColor(StudentTheme.BLUE_SOFT);
+                    } else {
+                        g2.setColor(new Color(0xF1, 0xF5, 0xF9));
+                    }
+                    g2.fillRoundRect(0, 0, getWidth(), getHeight(), 8, 8);
+
+                    if (current) {
+                        g2.setColor(StudentTheme.PRIMARY_BLUE);
+                        g2.setStroke(new BasicStroke(2.2f));
+                        g2.drawRoundRect(1, 1, getWidth() - 3, getHeight() - 3, 8, 8);
+                    } else if (!answered) {
+                        g2.setColor(StudentTheme.BORDER_LIGHT);
+                        g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 8, 8);
+                    }
+                    g2.dispose();
+                    super.paintComponent(g);
+                }
+            };
+            btn.setPreferredSize(new Dimension(42, 38));
+            btn.setFont(StudentTheme.FONT_BOLD.deriveFont(13f));
+            btn.setFocusPainted(false);
+            btn.setBorderPainted(false);
+            btn.setContentAreaFilled(false);
+            btn.setOpaque(false);
+            btn.setMargin(new Insets(0, 0, 0, 0));
+            btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
             btn.addActionListener(e -> showQuestion(idx));
             navigationGrid.add(btn);
         }
@@ -272,21 +393,17 @@ public class TakeQuizFrame extends JFrame {
 
     @SuppressWarnings("unchecked")
     private void showQuestion(int index) {
-        if (index < 0 || index >= questions.size())
+        if (questions == null || index < 0 || index >= questions.size()) {
             return;
+        }
         currentIndex = index;
         Map<String, Object> q = questions.get(index);
 
-        // Header
-        lblQuestionNumber.setText("Câu " + (index + 1) + " / " + questions.size());
-
-        // Question text
+        lblQuestionNumber.setText("Câu hỏi " + (index + 1) + " / " + questions.size());
         txtQuestion.setText(String.valueOf(q.get("question")));
         txtQuestion.setCaretPosition(0);
 
-        // Options
         optionsPanel.removeAll();
-        currentOptionButtons.clear();
 
         Object optObj = q.get("options");
         if (optObj instanceof Map) {
@@ -294,39 +411,52 @@ public class TakeQuizFrame extends JFrame {
             optionsGroup = new ButtonGroup();
 
             List<String> keys = new ArrayList<>(options.keySet());
-            Collections.sort(keys); // A, B, C, D
+            Collections.sort(keys);
 
             for (String key : keys) {
-                String optText = options.get(key);
-                JRadioButton rb = new JRadioButton(key + ". " + optText);
-                rb.setFont(new Font("Arial", Font.PLAIN, 14));
-                rb.setBackground(Color.WHITE);
-                rb.setOpaque(true);
-                rb.setBorder(BorderFactory.createEmptyBorder(8, 10, 8, 10));
-                rb.setAlignmentX(Component.LEFT_ALIGNMENT);
+                String optText = escapeHtml(String.valueOf(options.get(key)));
+                boolean selected = key.equals(userAnswers.get(index));
 
-                // Check nếu đã chọn
-                if (key.equals(userAnswers.get(index))) {
-                    rb.setSelected(true);
-                }
+                JPanel optCard = new JPanel(new BorderLayout(10, 0));
+                optCard.setAlignmentX(Component.LEFT_ALIGNMENT);
+                optCard.setMaximumSize(new Dimension(Integer.MAX_VALUE, 90));
+                optCard.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+                styleOptionCard(optCard, selected);
+
+                JRadioButton rb = new JRadioButton(
+                        "<html><body style='width: 580px; padding: 3px 0;'><b>" + key + ".</b>  " + optText + "</body></html>");
+                rb.setFont(StudentTheme.FONT_BASE.deriveFont(15f));
+                rb.setForeground(StudentTheme.TEXT_DARK);
+                rb.setOpaque(false);
+                rb.setFocusPainted(false);
+                rb.setSelected(selected);
 
                 final String k = key;
-                rb.addActionListener(e -> {
+                Runnable selectAction = () -> {
+                    rb.setSelected(true);
                     userAnswers.set(index, k);
-                    updateNavButton(index);
+                    refreshOptionCards();
+                    updateProgressAndPalette();
+                };
+
+                rb.addActionListener(e -> selectAction.run());
+                optCard.addMouseListener(new MouseAdapter() {
+                    @Override
+                    public void mouseClicked(MouseEvent e) {
+                        selectAction.run();
+                    }
                 });
 
+                optCard.putClientProperty("key", key);
                 optionsGroup.add(rb);
-                currentOptionButtons.add(rb);
-                optionsPanel.add(rb);
-                optionsPanel.add(Box.createVerticalStrut(5));
+                optCard.add(rb, BorderLayout.CENTER);
+                optionsPanel.add(optCard);
+                optionsPanel.add(Box.createVerticalStrut(10));
             }
         }
 
-        // Update nav button highlight
-        updateNavButton(index);
+        updateProgressAndPalette();
 
-        // Enable/disable prev/next
         btnPrev.setEnabled(index > 0);
         btnNext.setEnabled(index < questions.size() - 1);
 
@@ -334,47 +464,71 @@ public class TakeQuizFrame extends JFrame {
         optionsPanel.repaint();
     }
 
-    private void updateNavButton(int index) {
-        if (index < 0 || index >= navigationGrid.getComponentCount())
-            return;
-        JButton btn = (JButton) navigationGrid.getComponent(index);
-        if (userAnswers.get(index) != null) {
-            btn.setBackground(new Color(150, 220, 150)); // Xanh = đã trả lời
-            btn.setOpaque(true);
-            btn.setBorderPainted(false);
-        } else {
-            btn.setBackground(null);
-            btn.setOpaque(false);
-            btn.setBorderPainted(true);
-        }
-        // Highlight câu hiện tại
-        for (int i = 0; i < navigationGrid.getComponentCount(); i++) {
-            JButton b = (JButton) navigationGrid.getComponent(i);
-            if (i == currentIndex) {
-                b.setBorder(BorderFactory.createLineBorder(Color.BLUE, 2));
-            } else {
-                b.setBorder(UIManager.getBorder("Button.border"));
+    private void refreshOptionCards() {
+        String currentAns = userAnswers.get(currentIndex);
+        for (Component comp : optionsPanel.getComponents()) {
+            if (comp instanceof JPanel panel) {
+                Object key = panel.getClientProperty("key");
+                if (key != null) {
+                    styleOptionCard(panel, key.equals(currentAns));
+                }
             }
         }
+        optionsPanel.repaint();
+    }
+
+    private void styleOptionCard(JPanel card, boolean selected) {
+        if (selected) {
+            card.setBackground(StudentTheme.BLUE_SOFT);
+            card.setBorder(BorderFactory.createCompoundBorder(
+                    new LineBorder(StudentTheme.PRIMARY_BLUE, 2, true),
+                    new EmptyBorder(10, 14, 10, 14)));
+        } else {
+            card.setBackground(new Color(0xF8, 0xFA, 0xFC));
+            card.setBorder(BorderFactory.createCompoundBorder(
+                    new LineBorder(new Color(0xE2, 0xE8, 0xF0), 1, true),
+                    new EmptyBorder(11, 15, 11, 15)));
+        }
+    }
+
+    private static String escapeHtml(String s) {
+        return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
+    }
+
+    private void updateProgressAndPalette() {
+        if (userAnswers == null) return;
+        int answeredCount = 0;
+        for (int i = 0; i < navigationGrid.getComponentCount(); i++) {
+            JButton b = (JButton) navigationGrid.getComponent(i);
+            boolean answered = i < userAnswers.size() && userAnswers.get(i) != null;
+            if (answered) {
+                answeredCount++;
+                b.setForeground(Color.WHITE);
+            } else if (i == currentIndex) {
+                b.setForeground(StudentTheme.PRIMARY_BLUE);
+            } else {
+                b.setForeground(StudentTheme.TEXT_DARK);
+            }
+            b.repaint();
+        }
+        lblProgress.setText("Đã trả lời: " + answeredCount + " / " + userAnswers.size() + " câu");
     }
 
     private void startTimer() {
         timer = new javax.swing.Timer(1000, e -> {
-            if (submitted)
-                return;
+            if (submitted) return;
             long elapsed = (System.currentTimeMillis() - startTime) / 1000;
             int remaining = timeLimitSeconds - (int) elapsed;
 
             if (remaining <= 0) {
-                if (timer != null)
-                    timer.stop();
+                if (timer != null) timer.stop();
                 lblTimer.setText("00:00");
-                JOptionPane.showMessageDialog(this,
-                        "Hết thời gian! Hệ thống tự động nộp bài.",
-                        "Hết giờ", JOptionPane.WARNING_MESSAGE);
                 if (!submitted) {
                     submitQuiz();
                 }
+                JOptionPane.showMessageDialog(this,
+                        "Đã hết thời gian làm bài! Hệ thống đã tự động thu bài.",
+                        "Hết giờ", JOptionPane.WARNING_MESSAGE);
                 return;
             }
 
@@ -382,55 +536,51 @@ public class TakeQuizFrame extends JFrame {
             int sec = remaining % 60;
             lblTimer.setText(String.format("%02d:%02d", min, sec));
 
-            // Cảnh báo khi còn 5 phút
-            if (remaining == 300) {
-                lblTimer.setForeground(Color.ORANGE);
-                JOptionPane.showMessageDialog(this, "Còn 5 phút!", "Cảnh báo",
-                        JOptionPane.WARNING_MESSAGE);
-            }
             if (remaining <= 60) {
-                lblTimer.setForeground(Color.RED);
+                lblTimer.setForeground(new Color(0xF8, 0x71, 0x71));
+                timerBadge.setBorder(new LineBorder(StudentTheme.RED, 2, true));
+                lblWarningBanner.setBackground(new Color(0xFE, 0xE2, 0xE2));
+                lblWarningBanner.setForeground(StudentTheme.RED);
+                lblWarningBanner.setText("⏰ Khẩn cấp: Chỉ còn dưới 1 phút! Hệ thống sẽ tự động nộp bài khi hết giờ.");
+                lblWarningBanner.setVisible(true);
+            } else if (remaining <= 300) {
+                lblTimer.setForeground(new Color(0xFB, 0xBF, 0x24));
+                lblWarningBanner.setVisible(true);
             }
         });
         timer.start();
     }
 
     private void confirmSubmit() {
-        if (submitted)
-            return;
+        if (submitted || userAnswers == null) return;
 
         int unanswered = 0;
         for (String ans : userAnswers) {
-            if (ans == null)
-                unanswered++;
+            if (ans == null) unanswered++;
         }
 
-        String msg = "Bạn có chắc muốn nộp bài?";
+        String msg = "Bạn có chắc chắn muốn nộp bài thi?";
         if (unanswered > 0) {
-            msg += "\n\nCòn " + unanswered + " câu chưa trả lời!";
+            msg += "\n\nLưu ý: Bạn vẫn còn " + unanswered + " câu hỏi chưa chọn đáp án!";
         }
 
         int c = JOptionPane.showConfirmDialog(this, msg, "Xác nhận nộp",
                 JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
         if (c == JOptionPane.YES_OPTION) {
-            if (timer != null)
-                timer.stop();
             submitQuiz();
         }
     }
 
     private void submitQuiz() {
-        if (submitted) {
-            System.out.println("[TQ] Already submitted, ignoring");
-            return;
-        }
+        if (submitted) return;
         submitted = true;
-        
+        btnSubmit.setEnabled(false);
+
         if (timer != null) {
             timer.stop();
             timer = null;
         }
-        
+
         try {
             ObjectMapper mapper = new ObjectMapper();
             Map<String, Object> submission = new HashMap<>();
@@ -442,13 +592,14 @@ public class TakeQuizFrame extends JFrame {
             submission.put("userAnswers", userAnswers);
             submission.put("images", quizData.get("images"));
             submission.put("submittedAt", System.currentTimeMillis());
-            
+
             String json = mapper.writeValueAsString(submission);
             tcpClient.sendCommand("SUBMIT_QUIZ:" + json);
-            lblStatus.setText("Đang nộp bài...");
-            System.out.println("[DEBUG] Submitted quiz, json length=" + json.length());
+            lblStatus.setText("Đang gửi bài làm về máy chủ để chấm điểm...");
         } catch (Exception e) {
-            e.printStackTrace();
+            submitted = false;
+            btnSubmit.setEnabled(true);
+            lblStatus.setForeground(StudentTheme.RED);
             lblStatus.setText("Lỗi nộp bài: " + e.getMessage());
         }
     }

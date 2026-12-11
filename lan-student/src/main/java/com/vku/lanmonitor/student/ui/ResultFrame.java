@@ -1,7 +1,10 @@
 package com.vku.lanmonitor.student.ui;
 
 import com.vku.lanmonitor.student.net.StudentTcpClient;
+
 import javax.swing.*;
+import javax.swing.border.EmptyBorder;
+import javax.swing.border.LineBorder;
 import java.awt.*;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
@@ -15,10 +18,6 @@ public class ResultFrame extends JFrame {
     private final List<Map<String, Object>> questions;
     private final List<String> userAnswers;
     private final long timeSpentSeconds;
-
-    private static final Color COLOR_GREEN = new Color(0, 150, 0);
-    private static final Color COLOR_RED = new Color(200, 0, 0);
-    private static final Color COLOR_GREY = Color.DARK_GRAY;
 
     public ResultFrame(String studentId, StudentTcpClient tcpClient,
                        String quizName, List<Map<String, Object>> questions,
@@ -35,9 +34,11 @@ public class ResultFrame extends JFrame {
     }
 
     private void initComponents() {
-        setSize(900, 700);
+        setSize(1050, 760);
+        setMinimumSize(new Dimension(850, 600));
         setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
         setLocationRelativeTo(null);
+        setExtendedState(JFrame.MAXIMIZED_BOTH);
 
         addWindowListener(new WindowAdapter() {
             @Override
@@ -46,17 +47,26 @@ public class ResultFrame extends JFrame {
             }
         });
 
-        setLayout(new BorderLayout(5, 5));
+        setLayout(new BorderLayout());
+        getContentPane().setBackground(StudentTheme.BG_LIGHT);
 
-        // NORTH: Header
-        JPanel northPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 10, 15));
-        northPanel.setBackground(new Color(220, 220, 220));
-        JLabel lblHeader = new JLabel("Kết quả: " + quizName);
-        lblHeader.setFont(new Font("Arial", Font.BOLD, 18));
-        northPanel.add(lblHeader);
+        // NORTH: Dark Header
+        JPanel northPanel = new JPanel(new BorderLayout());
+        northPanel.setBackground(StudentTheme.DARK_NAVY);
+        northPanel.setBorder(new EmptyBorder(14, 28, 14, 28));
+
+        JLabel lblHeader = new JLabel("KẾT QUẢ BÀI THI: " + quizName.toUpperCase());
+        lblHeader.setFont(StudentTheme.FONT_TITLE.deriveFont(20f));
+        lblHeader.setForeground(Color.WHITE);
+        northPanel.add(lblHeader, BorderLayout.WEST);
+
+        JLabel lblCandidate = new JLabel("Thí sinh: " + studentId);
+        lblCandidate.setFont(StudentTheme.FONT_BOLD);
+        lblCandidate.setForeground(StudentTheme.ACCENT_SKY);
+        northPanel.add(lblCandidate, BorderLayout.EAST);
         add(northPanel, BorderLayout.NORTH);
 
-        // Calculate score
+        // Score calculation
         int totalQuestions = questions.size();
         int correctCount = 0;
         for (int i = 0; i < totalQuestions; i++) {
@@ -67,103 +77,99 @@ public class ResultFrame extends JFrame {
             }
         }
         double score = totalQuestions > 0 ? (correctCount * 10.0) / totalQuestions : 0.0;
-        String scoreText = String.format("%.2f", score);
+        String scoreText = String.format("%.2f / 10", score);
 
         long min = timeSpentSeconds / 60;
         long sec = timeSpentSeconds % 60;
         String timeText = min + " phút " + sec + " giây";
 
-        // CENTER: Summary panel + Details scroll pane
-        JPanel centerContainer = new JPanel(new BorderLayout(5, 10));
-        centerContainer.setBorder(BorderFactory.createEmptyBorder(10, 15, 10, 15));
+        // CENTER: Summary Cards + Detailed Review
+        JPanel centerContainer = new JPanel(new BorderLayout(0, 16));
+        centerContainer.setBackground(StudentTheme.BG_LIGHT);
+        centerContainer.setBorder(new EmptyBorder(20, 36, 16, 36));
 
-        // Summary panel
-        JPanel summaryPanel = new JPanel(new GridLayout(2, 2, 15, 10));
-        summaryPanel.setBackground(new Color(245, 248, 250));
-        summaryPanel.setBorder(BorderFactory.createCompoundBorder(
-            BorderFactory.createLineBorder(new Color(200, 210, 220), 1),
-            BorderFactory.createEmptyBorder(12, 15, 12, 15)
-        ));
+        JPanel summaryRow = new JPanel(new GridLayout(1, 3, 16, 0));
+        summaryRow.setOpaque(false);
+        summaryRow.add(createMetricCard("ĐIỂM SỐ ĐẠT ĐƯỢC", scoreText,
+                score >= 5.0 ? StudentTheme.GREEN : StudentTheme.RED));
+        summaryRow.add(createMetricCard("SỐ CÂU TRẢ LỜI ĐÚNG",
+                correctCount + " / " + totalQuestions + " câu", StudentTheme.PRIMARY_BLUE));
+        summaryRow.add(createMetricCard("THỜI GIAN HOÀN THÀNH", timeText, StudentTheme.TEXT_DARK));
 
-        JLabel lblQuizTitle = new JLabel("Tên bài: " + quizName);
-        lblQuizTitle.setFont(new Font("Arial", Font.PLAIN, 15));
+        centerContainer.add(summaryRow, BorderLayout.NORTH);
 
-        JLabel lblScore = new JLabel("Điểm: " + scoreText + " / 10");
-        lblScore.setFont(new Font("Arial", Font.BOLD, 22));
-        lblScore.setForeground(score >= 5.0 ? COLOR_GREEN : COLOR_RED);
-
-        JLabel lblCorrect = new JLabel("Số câu đúng: " + correctCount + " / " + totalQuestions);
-        lblCorrect.setFont(new Font("Arial", Font.PLAIN, 15));
-
-        JLabel lblTime = new JLabel("Thời gian làm bài: " + timeText);
-        lblTime.setFont(new Font("Arial", Font.PLAIN, 15));
-
-        summaryPanel.add(lblQuizTitle);
-        summaryPanel.add(lblScore);
-        summaryPanel.add(lblCorrect);
-        summaryPanel.add(lblTime);
-
-        centerContainer.add(summaryPanel, BorderLayout.NORTH);
-
-        // Details list (question cards)
         JPanel detailsPanel = new JPanel();
         detailsPanel.setLayout(new BoxLayout(detailsPanel, BoxLayout.Y_AXIS));
         detailsPanel.setBackground(Color.WHITE);
-        detailsPanel.setBorder(BorderFactory.createEmptyBorder(10, 5, 10, 5));
+        detailsPanel.setBorder(new EmptyBorder(16, 18, 16, 18));
 
         for (int i = 0; i < totalQuestions; i++) {
             Map<String, Object> q = questions.get(i);
             String userAns = i < userAnswers.size() ? userAnswers.get(i) : null;
-            JPanel card = createQuestionResultCard(i + 1, q, userAns);
-            detailsPanel.add(card);
-            detailsPanel.add(Box.createVerticalStrut(10));
+            detailsPanel.add(createQuestionResultCard(i + 1, q, userAns));
+            detailsPanel.add(Box.createVerticalStrut(12));
         }
 
         JScrollPane scrollPane = new JScrollPane(detailsPanel);
         scrollPane.getVerticalScrollBar().setUnitIncrement(16);
-        scrollPane.setBorder(BorderFactory.createTitledBorder("Chi tiết bài làm"));
+        scrollPane.setBorder(new LineBorder(StudentTheme.BORDER_LIGHT, 1, true));
         centerContainer.add(scrollPane, BorderLayout.CENTER);
 
         add(centerContainer, BorderLayout.CENTER);
 
-        // SOUTH: Buttons
+        // SOUTH: Footer Action
         JPanel southPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 15, 12));
-        JButton btnBack = new JButton("Quay lại danh sách bài thi");
-        btnBack.setFont(new Font("Arial", Font.BOLD, 14));
-        btnBack.setBackground(new Color(60, 130, 200));
-        btnBack.setForeground(Color.WHITE);
-        btnBack.setOpaque(true);
-        btnBack.setBorderPainted(false);
+        southPanel.setBackground(Color.WHITE);
+        southPanel.setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, StudentTheme.BORDER_LIGHT));
+        JButton btnBack = StudentTheme.createPrimaryButton("←  Quay lại phòng chờ danh sách bài thi", StudentTheme.PRIMARY_BLUE);
         btnBack.addActionListener(e -> goBackToHome());
-
         southPanel.add(btnBack);
         add(southPanel, BorderLayout.SOUTH);
     }
 
+    private JPanel createMetricCard(String label, String value, Color valueColor) {
+        JPanel card = new JPanel(new GridLayout(2, 1, 0, 4));
+        card.setBackground(Color.WHITE);
+        card.setBorder(BorderFactory.createCompoundBorder(
+                new LineBorder(StudentTheme.BORDER_LIGHT, 1, true),
+                new EmptyBorder(14, 20, 14, 20)));
+        JLabel lblTitle = new JLabel(label);
+        lblTitle.setFont(StudentTheme.FONT_SMALL.deriveFont(Font.BOLD));
+        lblTitle.setForeground(StudentTheme.TEXT_MUTED);
+
+        JLabel lblVal = new JLabel(value);
+        lblVal.setFont(StudentTheme.FONT_TITLE);
+        lblVal.setForeground(valueColor);
+
+        card.add(lblTitle);
+        card.add(lblVal);
+        return card;
+    }
+
     @SuppressWarnings("unchecked")
     private JPanel createQuestionResultCard(int qIndex, Map<String, Object> q, String userAns) {
-        JPanel card = new JPanel();
-        card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
-        card.setBackground(new Color(252, 252, 254));
-        card.setBorder(BorderFactory.createCompoundBorder(
-            BorderFactory.createLineBorder(new Color(210, 215, 220), 1),
-            BorderFactory.createEmptyBorder(10, 12, 10, 12)
-        ));
-        card.setAlignmentX(Component.LEFT_ALIGNMENT);
-
-        String questionText = String.valueOf(q.get("question"));
+        String questionText = escapeHtml(String.valueOf(q.get("question")));
         String correctAnswer = String.valueOf(q.get("correctAnswer"));
-
         boolean isCorrect = correctAnswer.equalsIgnoreCase(userAns);
 
-        // Question title
-        JLabel lblQ = new JLabel(String.format("Câu %d: %s", qIndex, questionText));
-        lblQ.setFont(new Font("Arial", Font.BOLD, 14));
+        JPanel card = new JPanel();
+        card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
+        card.setBackground(new Color(0xF8, 0xFA, 0xFC));
+        Color accent = isCorrect ? StudentTheme.GREEN : StudentTheme.RED;
+        card.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(1, 5, 1, 1, accent),
+                new EmptyBorder(12, 16, 12, 16)));
+        card.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+        String badge = isCorrect ? "✔ ĐÚNG" : (userAns == null ? "✖ BỎ TRỐNG" : "✖ SAI");
+        JLabel lblQ = new JLabel("<html><body style='width: 780px;'><b>Câu " + qIndex + " [" + badge + "]:</b>  "
+                + questionText + "</body></html>");
+        lblQ.setFont(StudentTheme.FONT_BASE.deriveFont(15f));
+        lblQ.setForeground(StudentTheme.TEXT_DARK);
         lblQ.setAlignmentX(Component.LEFT_ALIGNMENT);
         card.add(lblQ);
         card.add(Box.createVerticalStrut(8));
 
-        // Options
         Object optObj = q.get("options");
         if (optObj instanceof Map) {
             Map<String, String> options = (Map<String, String>) optObj;
@@ -171,45 +177,47 @@ public class ResultFrame extends JFrame {
             Collections.sort(keys);
 
             for (String key : keys) {
-                String optText = options.get(key);
+                String optText = escapeHtml(String.valueOf(options.get(key)));
                 JLabel lblOpt;
                 if (key.equalsIgnoreCase(correctAnswer)) {
-                    lblOpt = new JLabel("[ĐÚNG] " + key + ". " + optText);
-                    lblOpt.setForeground(COLOR_GREEN);
-                    lblOpt.setFont(new Font("Arial", Font.BOLD, 13));
+                    lblOpt = new JLabel("  ✔ [Đáp án đúng]  " + key + ". " + optText);
+                    lblOpt.setForeground(StudentTheme.GREEN);
+                    lblOpt.setFont(StudentTheme.FONT_BOLD);
                 } else if (key.equalsIgnoreCase(userAns)) {
-                    lblOpt = new JLabel("[SAI] " + key + ". " + optText);
-                    lblOpt.setForeground(COLOR_RED);
-                    lblOpt.setFont(new Font("Arial", Font.BOLD, 13));
+                    lblOpt = new JLabel("  ✖ [Bạn chọn]  " + key + ". " + optText);
+                    lblOpt.setForeground(StudentTheme.RED);
+                    lblOpt.setFont(StudentTheme.FONT_BOLD);
                 } else {
-                    lblOpt = new JLabel("          " + key + ". " + optText);
-                    lblOpt.setForeground(COLOR_GREY);
-                    lblOpt.setFont(new Font("Arial", Font.PLAIN, 13));
+                    lblOpt = new JLabel("      " + key + ". " + optText);
+                    lblOpt.setForeground(StudentTheme.TEXT_MUTED);
+                    lblOpt.setFont(StudentTheme.FONT_BASE);
                 }
                 lblOpt.setAlignmentX(Component.LEFT_ALIGNMENT);
                 card.add(lblOpt);
-                card.add(Box.createVerticalStrut(3));
+                card.add(Box.createVerticalStrut(4));
             }
         }
 
-        card.add(Box.createVerticalStrut(6));
-
-        // User answer summary label
-        String userChoiceText = userAns != null ? userAns : "Chưa trả lời";
-        JLabel lblUser = new JLabel("Bạn chọn: " + userChoiceText + (isCorrect ? " (Đúng)" : " (Sai)"));
-        lblUser.setFont(new Font("Arial", Font.ITALIC, 13));
-        lblUser.setForeground(isCorrect ? COLOR_GREEN : COLOR_RED);
-        lblUser.setAlignmentX(Component.LEFT_ALIGNMENT);
-        card.add(lblUser);
+        Object explanation = q.get("explanation");
+        if (explanation != null && !String.valueOf(explanation).isBlank() && !"null".equals(String.valueOf(explanation))) {
+            card.add(Box.createVerticalStrut(6));
+            JLabel lblExp = new JLabel("<html><body style='width: 760px;'><i>Giải thích: "
+                    + escapeHtml(String.valueOf(explanation)) + "</i></body></html>");
+            lblExp.setFont(StudentTheme.FONT_SMALL);
+            lblExp.setForeground(StudentTheme.PRIMARY_BLUE);
+            lblExp.setAlignmentX(Component.LEFT_ALIGNMENT);
+            card.add(lblExp);
+        }
 
         return card;
     }
 
+    private static String escapeHtml(String s) {
+        return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
+    }
+
     private void goBackToHome() {
         dispose();
-        SwingUtilities.invokeLater(() -> {
-            StudentHomeFrame homeFrame = new StudentHomeFrame(studentId, tcpClient);
-            homeFrame.setVisible(true);
-        });
+        SwingUtilities.invokeLater(() -> new StudentHomeFrame(studentId, tcpClient).setVisible(true));
     }
 }
