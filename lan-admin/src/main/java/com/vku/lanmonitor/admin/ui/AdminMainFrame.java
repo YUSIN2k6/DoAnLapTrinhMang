@@ -139,6 +139,28 @@ public class AdminMainFrame extends JFrame {
         JButton btnShowLog = LanMonitorTheme.createSecondaryButton("Nhật ký Server");
         btnShowLog.addActionListener(e -> openLogDialog());
 
+        String currentIp = tcpClient.getConnectedHost();
+        String[] ipOptions = AdminLoginFrame.detectLocalIpOptions();
+        JComboBox<String> cmbHeaderIp = new JComboBox<>(ipOptions);
+        cmbHeaderIp.setFont(LanMonitorTheme.FONT_BOLD.deriveFont(13f));
+        cmbHeaderIp.setPreferredSize(new Dimension(205, 34));
+        cmbHeaderIp.setToolTipText("Danh sách IP máy chủ (chọn để sao chép nhanh)");
+        for (int i = 0; i < ipOptions.length; i++) {
+            if (ipOptions[i].startsWith(currentIp)) {
+                cmbHeaderIp.setSelectedIndex(i);
+                break;
+            }
+        }
+        cmbHeaderIp.addActionListener(e -> {
+            Object sel = cmbHeaderIp.getSelectedItem();
+            if (sel != null) {
+                String raw = sel.toString().trim();
+                String cleanIp = raw.contains(" ") ? raw.substring(0, raw.indexOf(' ')).trim() : raw;
+                java.awt.datatransfer.StringSelection ss = new java.awt.datatransfer.StringSelection(cleanIp);
+                Toolkit.getDefaultToolkit().getSystemClipboard().setContents(ss, null);
+            }
+        });
+
         JButton btnLogout = LanMonitorTheme.createKiButton(
                 "ĐĂNG XUẤT",
                 new Color(0xB9, 0x1C, 0x1C),
@@ -146,6 +168,7 @@ public class AdminMainFrame extends JFrame {
         btnLogout.addActionListener(e -> handleLogout());
 
         headerEast.add(lblServerTag);
+        headerEast.add(cmbHeaderIp);
         headerEast.add(statusBadge);
         headerEast.add(btnStartServer);
         headerEast.add(btnStopServer);

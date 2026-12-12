@@ -66,11 +66,9 @@ public class DashboardPanel extends JPanel {
         JButton btnRefresh = LanMonitorTheme.createSecondaryButton("Làm mới");
         JButton btnLive = LanMonitorTheme.createSecondaryButton("Xem màn hình");
         JButton btnSaveFrame = LanMonitorTheme.createSecondaryButton("Chụp ảnh");
-        JButton btnBroadcast = LanMonitorTheme.createPrimaryButton("Gửi thông báo", LanMonitorTheme.ORANGE_BTN);
         toolbar.add(btnRefresh);
         toolbar.add(btnLive);
         toolbar.add(btnSaveFrame);
-        toolbar.add(btnBroadcast);
         leftHeader.add(toolbar, BorderLayout.SOUTH);
         leftPanel.add(leftHeader, BorderLayout.NORTH);
 
@@ -187,8 +185,6 @@ public class DashboardPanel extends JPanel {
             tcpClient.sendCommand("SAVE_FRAME:" + id);
             lblStatus.setText("Đã gửi lệnh chụp ảnh cho " + c.get("pcName"));
         });
-
-        btnBroadcast.addActionListener(e -> openBroadcastDialog());
 
         dispatcher.addHandler(this::handleServerMessage);
 
@@ -329,78 +325,5 @@ public class DashboardPanel extends JPanel {
         if (refreshTimer != null) refreshTimer.stop();
 
         super.removeNotify();
-    }
-
-    private void openBroadcastDialog() {
-        if (currentClients == null || currentClients.isEmpty()) {
-            JOptionPane.showMessageDialog(this, "Không có máy trạm nào đang kết nối!",
-                    "Cảnh báo", JOptionPane.WARNING_MESSAGE);
-            return;
-        }
-
-        JDialog dialog = new JDialog((JFrame) SwingUtilities.getWindowAncestor(this),
-                "Phát thông báo đến máy trạm", true);
-        dialog.setSize(450, 280);
-        dialog.setLocationRelativeTo(this);
-        dialog.setLayout(new BorderLayout(10, 10));
-
-        DefaultComboBoxModel<String> comboModel = new DefaultComboBoxModel<>();
-        comboModel.addElement("Tất cả máy trạm");
-        for (Map<String, Object> c : currentClients) {
-            comboModel.addElement(c.get("pcName") + " [" + c.get("id") + "]");
-        }
-        JComboBox<String> comboTarget = new JComboBox<>(comboModel);
-
-        JTextArea txtMessage = new JTextArea(5, 30);
-        txtMessage.setLineWrap(true);
-        txtMessage.setWrapStyleWord(true);
-        JScrollPane scrollMsg = new JScrollPane(txtMessage);
-
-        JPanel formPanel = new JPanel(new BorderLayout(5, 5));
-        formPanel.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
-        formPanel.add(new JLabel("Gửi đến:"), BorderLayout.NORTH);
-        formPanel.add(comboTarget, BorderLayout.CENTER);
-
-        JPanel centerPanel = new JPanel(new BorderLayout(5, 5));
-        centerPanel.setBorder(BorderFactory.createEmptyBorder(0, 10, 0, 10));
-        centerPanel.add(new JLabel("Nội dung thông báo:"), BorderLayout.NORTH);
-        centerPanel.add(scrollMsg, BorderLayout.CENTER);
-
-        JButton btnSend = LanMonitorTheme.createPrimaryButton("Gửi", LanMonitorTheme.GREEN_BTN);
-        JButton btnCancel = LanMonitorTheme.createSecondaryButton("Hủy");
-
-        JPanel btnPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 10));
-        btnPanel.add(btnCancel);
-        btnPanel.add(btnSend);
-
-        dialog.add(formPanel, BorderLayout.NORTH);
-        dialog.add(centerPanel, BorderLayout.CENTER);
-        dialog.add(btnPanel, BorderLayout.SOUTH);
-
-        btnCancel.addActionListener(e -> dialog.dispose());
-        btnSend.addActionListener(e -> {
-            String content = txtMessage.getText().trim();
-            if (content.isEmpty()) {
-                JOptionPane.showMessageDialog(dialog, "Vui lòng nhập nội dung thông báo!",
-                        "Lỗi", JOptionPane.WARNING_MESSAGE);
-                return;
-            }
-            int selectedIdx = comboTarget.getSelectedIndex();
-            String target;
-            if (selectedIdx == 0) {
-                target = "ALL";
-            } else {
-                Map<String, Object> client = currentClients.get(selectedIdx - 1);
-                target = String.valueOf(client.get("id"));
-            }
-            String encoded = java.util.Base64.getEncoder()
-                    .encodeToString(content.getBytes(java.nio.charset.StandardCharsets.UTF_8));
-            tcpClient.sendCommand("BROADCAST_MSG:" + target + ":" + encoded);
-            lblStatus.setText("Đã gửi thông báo lúc "
-                    + new java.text.SimpleDateFormat("HH:mm:ss").format(new java.util.Date()));
-            dialog.dispose();
-        });
-
-        dialog.setVisible(true);
     }
 }

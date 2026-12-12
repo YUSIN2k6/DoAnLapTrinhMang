@@ -55,28 +55,12 @@ namespace LanMonitorLauncher
                 return;
             }
 
-            string javaw21 = ResolveJavaw(true);
             string javawAny = ResolveJavaw(false);
 
             try
             {
-                // 1. Khởi động ngầm Server Hub (Port 9999) nếu chưa chạy
-                if (!IsPortListening("127.0.0.1", 9999))
-                {
-                    StartHiddenJava(javaw21, serverJar, baseDir);
-
-                    // Chờ thông minh tối đa 7 giây đến khi cổng 9999 sẵn sàng
-                    for (int i = 0; i < 28; i++)
-                    {
-                        Thread.Sleep(250);
-                        if (IsPortListening("127.0.0.1", 9999))
-                        {
-                            break;
-                        }
-                    }
-                }
-
-                // 2. Khởi động ngầm Giao diện Quản trị Giám thị (lan-admin)
+                // Khởi động ngầm Giao diện Đăng nhập Giám thị (lan-admin)
+                // Giám thị sẽ chủ động bấm nút "KHỞI ĐỘNG SERVER" ngay trên màn hình đăng nhập
                 StartHiddenJava(javawAny, adminJar, baseDir);
             }
             catch (Exception ex)
