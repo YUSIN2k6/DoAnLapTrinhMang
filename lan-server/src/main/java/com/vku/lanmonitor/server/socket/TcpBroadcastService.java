@@ -1,14 +1,9 @@
 package com.vku.lanmonitor.server.socket;
 
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
-
 import java.io.PrintWriter;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-@Slf4j
-@Service
 public class TcpBroadcastService {
 
     private final Map<String, PrintWriter> studentConnections = new ConcurrentHashMap<>();
@@ -17,24 +12,24 @@ public class TcpBroadcastService {
 
     public void registerStudent(String id, PrintWriter out) {
         studentConnections.put(id, out);
-        log.info("Đăng ký student [{}]", id);
+        System.out.println("[Broadcast] Đăng ký student [" + id + "]");
     }
 
     public void registerAdmin(String id, PrintWriter out) {
         adminConnections.put(id, out);
-        log.info("Đăng ký admin [{}]", id);
+        System.out.println("[Broadcast] Đăng ký admin [" + id + "]");
     }
 
     public void registerClient(String id, PrintWriter out) {
         clientConnections.put(id, out);
-        log.info("Đăng ký client [{}]", id);
+        System.out.println("[Broadcast] Đăng ký client [" + id + "]");
     }
 
     public void unregister(String id) {
         studentConnections.remove(id);
         adminConnections.remove(id);
         clientConnections.remove(id);
-        log.info("Hủy đăng ký [{}]", id);
+        System.out.println("[Broadcast] Hủy đăng ký [" + id + "]");
     }
 
     public void broadcastToStudents(String msg) {

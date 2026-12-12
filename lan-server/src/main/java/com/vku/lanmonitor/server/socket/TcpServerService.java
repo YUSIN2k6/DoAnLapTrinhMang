@@ -3,11 +3,6 @@ package com.vku.lanmonitor.server.socket;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.vku.lanmonitor.server.model.ClientSession;
 import com.vku.lanmonitor.server.service.QuizService;
-import jakarta.annotation.PreDestroy;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.boot.CommandLineRunner;
-import org.springframework.stereotype.Service;
 
 import java.io.BufferedReader;
 import java.io.File;
@@ -32,10 +27,7 @@ import java.util.concurrent.Executors;
 // import java.awt.image.BufferedImage;
 // import javax.imageio.ImageIO;
 
-@Slf4j
-@Service
-@RequiredArgsConstructor
-public class TcpServerService implements CommandLineRunner {
+public class TcpServerService {
 
     private static final java.io.PrintStream OUT = new java.io.PrintStream(System.out, true, StandardCharsets.UTF_8);
 
@@ -55,16 +47,16 @@ public class TcpServerService implements CommandLineRunner {
     private final Map<String, ClientSession> activeClients = new ConcurrentHashMap<>();
     private final Map<String, Boolean> captureRequests = new ConcurrentHashMap<>();
 
+    public TcpServerService(TcpBroadcastService broadcastService, QuizService quizService) {
+        this.broadcastService = broadcastService;
+        this.quizService = quizService;
+    }
+
     public void requestCapture(String clientId) {
         captureRequests.put(clientId, true);
     }
 
-    @Override
-    public void run(String... args) {
-        new Thread(this::startServer).start();
-    }
-
-    private void startServer() {
+    public void startServer() {
         try {
             serverSocket = new ServerSocket(9999);
             isRunning = true;
@@ -78,7 +70,7 @@ public class TcpServerService implements CommandLineRunner {
                 threadPool.execute(new ClientHandler(clientSocket));
             }
         } catch (Exception e) {
-            log.error("Lỗi Server: {}", e.getMessage());
+            System.err.println("Lỗi Server: " + e.getMessage());
         }
     }
 
@@ -105,7 +97,7 @@ public class TcpServerService implements CommandLineRunner {
                     handleLine(line, out);
                 }
             } catch (Exception e) {
-                log.debug("Kết nối [{}] đóng: {}", connectionId, e.getMessage());
+                // Kết nối đóng
             } finally {
                 boolean wasRegistered = !"UNKNOWN".equals(role);
                 boolean wasClient = "CLIENT".equals(role);
@@ -217,10 +209,10 @@ public class TcpServerService implements CommandLineRunner {
                 } else if (line.startsWith("ACK_MSG:")) {
                     handleAckMsg(payload(line, "ACK_MSG:"));
                 } else {
-                    log.debug("Lệnh không nhận diện từ [{}]: {}", connectionId, line);
+                    System.out.println("Lệnh không nhận diện từ [" + connectionId + "]: " + line);
                 }
             } catch (Exception e) {
-                log.error("Lỗi xử lý lệnh từ [{}]: {}", connectionId, e.getMessage());
+                System.err.println("Lỗi xử lý lệnh từ [" + connectionId + "]: " + e.getMessage());
                 out.println("ERROR:" + e.getMessage());
             }
         }
@@ -272,7 +264,7 @@ public class TcpServerService implements CommandLineRunner {
                 quizService.saveQuizResult(resultData);
                 out.println("SUBMIT_OK");
             } catch (Exception e) {
-                log.error("Lỗi nộp bài: ", e);
+                System.err.println("Lỗi nộp bài: " + e.getMessage());
                 out.println("SUBMIT_FAIL:" + e.getMessage());
             }
         }
@@ -305,7 +297,7 @@ public class TcpServerService implements CommandLineRunner {
                 }
                 out.println("SAVE_QUIZ_OK");
             } catch (Exception e) {
-                log.error("Lỗi lưu đề thi: ", e);
+                System.err.println("Lỗi lưu đề thi: " + e.getMessage());
                 out.println("SAVE_QUIZ_FAIL:" + e.getMessage());
             }
         }
@@ -322,7 +314,7 @@ public class TcpServerService implements CommandLineRunner {
                     out.println("DELETE_QUIZ_FAIL:not_found");
                 }
             } catch (Exception e) {
-                log.error("Lỗi xóa đề thi: ", e);
+                System.err.println("Lỗi xóa đề thi: " + e.getMessage());
                 out.println("DELETE_QUIZ_FAIL:" + e.getMessage());
             }
         }
@@ -356,7 +348,7 @@ public class TcpServerService implements CommandLineRunner {
                 broadcastService.broadcastToClients("UPDATE_WHITELIST:" + String.join(",", newWhitelist));
                 out.println("UPDATE_WHITELIST_OK");
             } catch (Exception e) {
-                log.error("Lỗi cập nhật whitelist: ", e);
+                System.err.println("Lỗi cập nhật whitelist: " + e.getMessage());
                 out.println("UPDATE_WHITELIST_FAIL:" + e.getMessage());
             }
         }
@@ -377,10 +369,10 @@ public class TcpServerService implements CommandLineRunner {
                         String pc = cs != null ? cs.getPcName() : clientId;
                         broadcastService.broadcastToAdmins("SERVER_LOG:" + timeStr + " Đã lưu ảnh minh chứng máy " + pc + ": images/" + fName);
                     } else {
-                        log.warn("Rejected unsafe file path for client: {}", clientId);
+                        System.err.println("Rejected unsafe file path for client: " + clientId);
                     }
                 } catch (Exception e) {
-                    log.error("Lỗi lưu ảnh: ", e);
+                    System.err.println("Lỗi lưu ảnh: " + e.getMessage());
                 }
             }
         }
@@ -425,7 +417,7 @@ public class TcpServerService implements CommandLineRunner {
         try {
             broadcastService.broadcastToAdmins("BROADCAST_CLIENTS:" + mapper.writeValueAsString(clientNames()));
         } catch (Exception e) {
-            log.error("Lỗi broadcast danh sách client: ", e);
+            System.err.println("Lỗi broadcast danh sách client: " + e.getMessage());
         }
     }
 
@@ -460,7 +452,7 @@ public class TcpServerService implements CommandLineRunner {
                 return Arrays.asList(mapper.readValue(file, String[].class));
             }
         } catch (Exception e) {
-            log.error("Lỗi đọc whitelist: ", e);
+            System.err.println("Lỗi đọc whitelist: " + e.getMessage());
         }
         return Arrays.asList(
                 "Bài Thi Trắc Nghiệm", "Word", "Calculator", "Excel",
@@ -511,17 +503,16 @@ public class TcpServerService implements CommandLineRunner {
             java.nio.file.Path normalizedBase = baseDir.toAbsolutePath().normalize();
             java.nio.file.Path normalizedResolved = resolved.toAbsolutePath().normalize();
             if (!normalizedResolved.startsWith(normalizedBase)) {
-                log.warn("Path traversal attempt detected: {} -> {}", baseDir, resolved);
+                System.err.println("Path traversal attempt detected: " + baseDir + " -> " + resolved);
                 return null;
             }
             return resolved;
         } catch (Exception e) {
-            log.error("Error resolving path: {}", e.getMessage());
+            System.err.println("Error resolving path: " + e.getMessage());
             return null;
         }
     }
 
-    @PreDestroy
     public void stopServer() {
         isRunning = false;
         try {

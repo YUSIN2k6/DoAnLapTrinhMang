@@ -1,6 +1,5 @@
 package com.vku.lanmonitor.server.util;
 
-import lombok.extern.slf4j.Slf4j;
 import org.jcodec.api.awt.AWTSequenceEncoder;
 import org.jcodec.common.io.NIOUtils;
 import org.jcodec.common.io.SeekableByteChannel;
@@ -11,7 +10,6 @@ import java.awt.image.BufferedImage;
 import java.io.File;
 import java.util.Arrays;
 
-@Slf4j
 public class VideoEncoderUtil {
 
     private static final int FPS = 5;   // 25 frames / 5s = 5 fps
@@ -24,7 +22,7 @@ public class VideoEncoderUtil {
      */
     public static boolean encodeFramesToMp4(File framesDir, File outputFile) {
         if (framesDir == null || !framesDir.exists() || !framesDir.isDirectory()) {
-            log.error("[VIDEO] Frames dir khong ton tai: {}", framesDir);
+            System.err.println("[VIDEO] Frames dir khong ton tai: " + framesDir);
             return false;
         }
 
@@ -33,7 +31,7 @@ public class VideoEncoderUtil {
         );
 
         if (frames == null || frames.length == 0) {
-            log.error("[VIDEO] Khong co frame .jpg trong {}", framesDir);
+            System.err.println("[VIDEO] Khong co frame .jpg trong " + framesDir);
             return false;
         }
 
@@ -49,19 +47,18 @@ public class VideoEncoderUtil {
             for (File frame : frames) {
                 BufferedImage img = ImageIO.read(frame);
                 if (img == null) {
-                    log.warn("[VIDEO] Khong doc duoc frame: {}", frame.getName());
+                    System.err.println("[VIDEO] Khong doc duoc frame: " + frame.getName());
                     continue;
                 }
                 encoder.encodeImage(img);
             }
 
             encoder.finish();
-            log.info("[VIDEO] Da tao video: {} ({} frames, {} fps)",
-                outputFile.getName(), frames.length, FPS);
+            System.out.println("[VIDEO] Da tao video: " + outputFile.getName() + " (" + frames.length + " frames, " + FPS + " fps)");
             return true;
 
         } catch (Exception e) {
-            log.error("[VIDEO] Loi encode: {}", e.getMessage(), e);
+            System.err.println("[VIDEO] Loi encode: " + e.getMessage());
             return false;
         } finally {
             if (out != null) {

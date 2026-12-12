@@ -1,8 +1,6 @@
 package com.vku.lanmonitor.server.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
 
 import java.io.File;
 import java.nio.file.Files;
@@ -11,8 +9,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-@Slf4j
-@Service
 public class QuizService {
 
     private final ObjectMapper mapper = new ObjectMapper();
@@ -25,7 +21,7 @@ public class QuizService {
             Files.createDirectories(Paths.get(DIR + "/quiz_images"));
             Files.createDirectories(Paths.get(DIR + "/results"));
         } catch (Exception e) {
-            log.error("Không thể tạo thư mục storage: ", e);
+            System.err.println("Không thể tạo thư mục storage: " + e.getMessage());
         }
     }
 
@@ -37,7 +33,7 @@ public class QuizService {
                 return mapper.readValue(file, List.class);
             }
         } catch (Exception e) {
-            log.error("Lỗi lấy đề thi: ", e);
+            System.err.println("Lỗi lấy đề thi: " + e.getMessage());
         }
         return new ArrayList<>();
     }
@@ -59,11 +55,12 @@ public class QuizService {
     }
 
     public void saveQuizResult(Map<String, Object> resultData) throws Exception {
-        String studentId = String.valueOf(resultData.getOrDefault("studentId", "UNKNOWN")).replaceAll("[^a-zA-Z0-9.-]", "_");
+        String studentId = String.valueOf(resultData.getOrDefault("studentId", "UNKNOWN"))
+                .replaceAll("[^a-zA-Z0-9.-]", "_");
         String quizId = String.valueOf(resultData.get("quizId")).replaceAll("[^a-zA-Z0-9.-]", "_");
         String fileName = DIR + "/results/" + studentId + "_" + quizId + "_" + System.currentTimeMillis() + ".json";
         mapper.writeValue(new File(fileName), resultData);
-        log.info(">>> Đã thu bài của sinh viên [{}] cho mã đề [{}]", studentId, quizId);
+        System.out.println(">>> Đã thu bài của sinh viên [" + studentId + "] cho mã đề [" + quizId + "]");
     }
 
     public boolean deleteQuizImage(String fileName) {
@@ -75,7 +72,7 @@ public class QuizService {
             }
             return true;
         } catch (Exception e) {
-            log.error("Lỗi xóa ảnh đề thi: ", e);
+            System.err.println("Lỗi xóa ảnh đề thi: " + e.getMessage());
             return false;
         }
     }
