@@ -36,6 +36,7 @@ public class TcpServerService {
     private static final String STORAGE_DIR = "storage";
     private static final String RULES_FILE = STORAGE_DIR + "/exam_rules.json";
     private static final String ADMINS_FILE = STORAGE_DIR + "/admins.json";
+    private static final String STUDENTS_FILE = STORAGE_DIR + "/students.json";
 
     private final TcpBroadcastService broadcastService;
     private final QuizService quizService;
@@ -222,12 +223,25 @@ public class TcpServerService {
 
         private void handleStudentLogin(String payload, PrintWriter out) {
             String[] parts = payload.split(":", 2);
-            if (parts.length < 2 || parts[0].isBlank() || !DEFAULT_PASSWORD.equals(parts[1])) {
+            if (parts.length < 2 || parts[0].isBlank() || parts[1].isEmpty()) {
+                out.println("LOGIN_FAIL");
+                return;
+            }
+            String studentId = parts[0].trim();
+            String password = parts[1];
+            boolean matched = false;
+            for (Map<String, String> acc : loadStudents()) {
+                if (studentId.equalsIgnoreCase(acc.get("studentId")) && password.equals(acc.get("password"))) {
+                    matched = true;
+                    break;
+                }
+            }
+            if (!matched) {
                 out.println("LOGIN_FAIL");
                 return;
             }
             role = "STUDENT";
-            clientId = parts[0].trim();
+            clientId = studentId;
             broadcastService.registerStudent(connectionId, out);
             out.println("LOGIN_OK");
         }
@@ -496,6 +510,30 @@ public class TcpServerService {
             }
         }
         return null;
+    }
+
+    @SuppressWarnings("unchecked")
+    private synchronized List<Map<String, String>> loadStudents() {
+        List<Map<String, String>> students = new ArrayList<>();
+        try {
+            File file = new File(STUDENTS_FILE);
+            if (file.exists()) {
+                List<Map<String, Object>> raw = mapper.readValue(file, List.class);
+                for (Map<String, Object> item : raw) {
+                    Map<String, String> acc = new HashMap<>();
+                    acc.put("studentId", String.valueOf(item.get("studentId")));
+                    acc.put("fullName", String.valueOf(item.get("fullName")));
+                    acc.put("password", String.valueOf(item.get("password")));
+                    students.add(acc);
+                }
+                if (!students.isEmpty()) {
+                    return students;
+                }
+            }
+        } catch (Exception e) {
+            System.err.println("Lỗi đọc students.json: " + e.getMessage());
+        }
+        return students;
     }
 
     @SuppressWarnings("unchecked")

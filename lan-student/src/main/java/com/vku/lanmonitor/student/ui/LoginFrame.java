@@ -13,7 +13,7 @@ public class LoginFrame extends JFrame {
     private static boolean shutdownHookRegistered = false;
 
     private JTextField txtStudentId;
-    private JPasswordField txtPassword;
+    private JTextField txtPassword;
     private JTextField txtServerIp;
     private JButton btnLogin;
     private JLabel lblStatus;
@@ -93,8 +93,7 @@ public class LoginFrame extends JFrame {
         card.add(createFieldBlock("Mã số sinh viên:", txtStudentId));
         card.add(Box.createVerticalStrut(14));
 
-        txtPassword = new JPasswordField("123456", 20);
-        styleInput(txtPassword);
+        txtPassword = createStyledField("");
         card.add(createFieldBlock("Mật khẩu phòng thi:", txtPassword));
         card.add(Box.createVerticalStrut(14));
 
@@ -152,7 +151,7 @@ public class LoginFrame extends JFrame {
 
     private void handleLogin() {
         String studentId = txtStudentId.getText().trim();
-        String password = new String(txtPassword.getPassword());
+        String password = txtPassword.getText();
         String host = txtServerIp.getText().trim();
 
         if (studentId.isEmpty()) {

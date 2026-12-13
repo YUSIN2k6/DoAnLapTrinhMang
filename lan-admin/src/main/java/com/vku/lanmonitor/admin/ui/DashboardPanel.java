@@ -63,7 +63,7 @@ public class DashboardPanel extends JPanel {
         toolbar.setOpaque(false);
         JButton btnRefresh = LanMonitorTheme.createSecondaryButton("Làm mới");
         JButton btnLive = LanMonitorTheme.createSecondaryButton("Xem màn hình");
-        JButton btnSaveFrame = LanMonitorTheme.createSecondaryButton("Chụp ảnh");
+        JButton btnSaveFrame = LanMonitorTheme.createSecondaryButton("Lưu trữ ảnh chụp");
         toolbar.add(btnRefresh);
         toolbar.add(btnLive);
         toolbar.add(btnSaveFrame);
@@ -172,17 +172,7 @@ public class DashboardPanel extends JPanel {
                     tcpClient, dispatcher, id, pcName);
         });
 
-        btnSaveFrame.addActionListener(e -> {
-            int idx = clientList.getSelectedIndex();
-            if (idx < 0 || currentClients == null || idx >= currentClients.size()) {
-                JOptionPane.showMessageDialog(this, "Vui lòng chọn 1 máy trạm!");
-                return;
-            }
-            Map<String, Object> c = currentClients.get(idx);
-            String id = String.valueOf(c.get("id"));
-            tcpClient.sendCommand("SAVE_FRAME:" + id);
-            lblStatus.setText("Đã gửi lệnh chụp ảnh cho " + c.get("pcName"));
-        });
+        btnSaveFrame.addActionListener(e -> openScreenshotsFolder());
 
         dispatcher.addHandler(this::handleServerMessage);
 
@@ -315,6 +305,25 @@ public class DashboardPanel extends JPanel {
             }
         } catch (Exception e) {
             lblStatus.setText("Lỗi xử lý dữ liệu: " + e.getMessage());
+        }
+    }
+
+    private void openScreenshotsFolder() {
+        try {
+            java.io.File imagesDir = new java.io.File(
+                    com.vku.lanmonitor.admin.service.ProcessManager.getBaseDir(), "images");
+            if (!imagesDir.exists()) {
+                imagesDir.mkdirs();
+            }
+            if (Desktop.isDesktopSupported()) {
+                Desktop.getDesktop().open(imagesDir);
+            } else {
+                new ProcessBuilder("explorer.exe", imagesDir.getAbsolutePath()).start();
+            }
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(this,
+                    "Không thể mở thư mục ảnh chụp: " + ex.getMessage(),
+                    "Lỗi", JOptionPane.ERROR_MESSAGE);
         }
     }
 
