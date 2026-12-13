@@ -13,7 +13,6 @@ import java.util.Base64;
 import java.util.function.Consumer;
 
 public class LivestreamDialog extends JDialog {
-    private final AdminTcpClient tcpClient;
     private final AdminMessageDispatcher dispatcher;
     private final String clientId;
     private final JLabel imageLabel;
@@ -25,7 +24,6 @@ public class LivestreamDialog extends JDialog {
                             AdminMessageDispatcher dispatcher,
                             String clientId, String pcName) {
         super(parent, "Xem màn hình trực tiếp - " + pcName, false);
-        this.tcpClient = tcpClient;
         this.dispatcher = dispatcher;
         this.clientId = clientId;
 

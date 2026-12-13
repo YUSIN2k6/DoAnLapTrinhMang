@@ -214,7 +214,16 @@ public class AdminLoginFrame extends JFrame {
         btnLogin.setMaximumSize(new Dimension(Integer.MAX_VALUE, 44));
         btnLogin.addActionListener(e -> handleLogin());
         cardPanel.add(btnLogin);
-        cardPanel.add(Box.createVerticalStrut(12));
+        cardPanel.add(Box.createVerticalStrut(10));
+
+        // ---- Button Register ----
+        JButton btnRegister = LanMonitorTheme.createSecondaryButton("ĐĂNG KÝ TÀI KHOẢN", new Color(0x33, 0x41, 0x55));
+        btnRegister.setFont(LanMonitorTheme.FONT_BOLD.deriveFont(13f));
+        btnRegister.setAlignmentX(Component.CENTER_ALIGNMENT);
+        btnRegister.setMaximumSize(new Dimension(Integer.MAX_VALUE, 38));
+        btnRegister.addActionListener(e -> openRegisterDialog());
+        cardPanel.add(btnRegister);
+        cardPanel.add(Box.createVerticalStrut(10));
 
         // ---- Status label ----
         lblStatus = new JLabel(" ");
@@ -480,7 +489,8 @@ public class AdminLoginFrame extends JFrame {
                                 boolean online = get();
                                 serverOnline = online;
                                 SwingUtilities.invokeLater(() -> {
-                                    serverStatusLabel.setText(online ? "● Server: ĐANG HOẠT ĐỘNG (Cổng 9999)" : "● Server: ĐANG TẮT");
+                                    serverStatusLabel.setText(
+                                            online ? "● Server: ĐANG HOẠT ĐỘNG (Cổng 9999)" : "● Server: ĐANG TẮT");
                                     serverStatusLabel.setForeground(
                                             online ? LanMonitorTheme.GREEN_BTN : LanMonitorTheme.RED_BTN);
                                     btnStartServer.setEnabled(true);
@@ -601,6 +611,137 @@ public class AdminLoginFrame extends JFrame {
                 btnLogin.setEnabled(true);
             }
         });
+    }
+
+    private void openRegisterDialog() {
+        JDialog dialog = new JDialog(this, "Đăng ký tài khoản Giám thị", true);
+        dialog.setSize(400, 340);
+        dialog.setLocationRelativeTo(this);
+        dialog.setResizable(false);
+
+        JPanel panel = new JPanel();
+        panel.setLayout(new BoxLayout(panel, BoxLayout.Y_AXIS));
+        panel.setBackground(LanMonitorTheme.DARK_CARD);
+        panel.setBorder(BorderFactory.createEmptyBorder(20, 28, 20, 28));
+
+        JLabel lblTitle = new JLabel("ĐĂNG KÝ TÀI KHOẢN MỚI");
+        lblTitle.setFont(LanMonitorTheme.FONT_BOLD.deriveFont(16f));
+        lblTitle.setForeground(LanMonitorTheme.DARK_BORDER);
+        lblTitle.setAlignmentX(Component.CENTER_ALIGNMENT);
+        panel.add(lblTitle);
+        panel.add(Box.createVerticalStrut(14));
+
+        JTextField tfUser = new JTextField(20);
+        styleKiField(tfUser);
+        JPasswordField tfPass = new JPasswordField(20);
+        styleKiField(tfPass);
+        JPasswordField tfConfirm = new JPasswordField(20);
+        styleKiField(tfConfirm);
+
+        panel.add(createRegField("Tên tài khoản:", tfUser));
+        panel.add(Box.createVerticalStrut(10));
+        panel.add(createRegField("Mật khẩu:", tfPass));
+        panel.add(Box.createVerticalStrut(10));
+        panel.add(createRegField("Nhập lại mật khẩu:", tfConfirm));
+        panel.add(Box.createVerticalStrut(14));
+
+        JLabel lblMsg = new JLabel(" ");
+        lblMsg.setFont(LanMonitorTheme.FONT_SMALL.deriveFont(Font.BOLD));
+        lblMsg.setForeground(LanMonitorTheme.RED_BTN);
+        lblMsg.setAlignmentX(Component.CENTER_ALIGNMENT);
+        panel.add(lblMsg);
+        panel.add(Box.createVerticalStrut(8));
+
+        JPanel btnRow = new JPanel(new FlowLayout(FlowLayout.CENTER, 12, 0));
+        btnRow.setOpaque(false);
+        JButton btnOk = LanMonitorTheme.createPrimaryButton("Đăng ký", LanMonitorTheme.GREEN_BTN);
+        JButton btnCancel = LanMonitorTheme.createSecondaryButton("Hủy");
+        btnRow.add(btnOk);
+        btnRow.add(btnCancel);
+        panel.add(btnRow);
+
+        btnCancel.addActionListener(e -> dialog.dispose());
+        btnOk.addActionListener(e -> {
+            String u = tfUser.getText().trim();
+            String p = new String(tfPass.getPassword()).trim();
+            String c = new String(tfConfirm.getPassword()).trim();
+
+            if (u.isEmpty() || p.isEmpty()) {
+                lblMsg.setForeground(LanMonitorTheme.RED_BTN);
+                lblMsg.setText("Vui lòng nhập đầy đủ tài khoản và mật khẩu!");
+                return;
+            }
+            if (!p.equals(c)) {
+                lblMsg.setForeground(LanMonitorTheme.RED_BTN);
+                lblMsg.setText("Mật khẩu nhập lại không khớp!");
+                return;
+            }
+
+            Object selectedHost = cmbServerHost.getEditor().getItem();
+            String rawHost = selectedHost != null ? selectedHost.toString().trim() : "localhost";
+            String host = rawHost.contains(" ") ? rawHost.substring(0, rawHost.indexOf(' ')).trim() : rawHost;
+            int port;
+            try {
+                port = Integer.parseInt(txtServerPort.getText().trim());
+            } catch (Exception ex) {
+                port = 9999;
+            }
+
+            btnOk.setEnabled(false);
+            lblMsg.setForeground(LanMonitorTheme.DARK_BORDER);
+            lblMsg.setText("Đang gửi yêu cầu đăng ký...");
+
+            final int targetPort = port;
+            new Thread(() -> {
+                AdminTcpClient regClient = new AdminTcpClient();
+                try {
+                    regClient.setMessageListener(msg -> {
+                        if (msg.startsWith("ADMIN_REGISTER_OK")) {
+                            SwingUtilities.invokeLater(() -> {
+                                txtUsername.setText(u);
+                                txtPassword.setText(p);
+                                showStatus("Đăng ký tài khoản '" + u + "' thành công! Bạn có thể đăng nhập.",
+                                        LanMonitorTheme.GREEN_BTN);
+                                dialog.dispose();
+                            });
+                            regClient.disconnect();
+                        } else if (msg.startsWith("ADMIN_REGISTER_FAIL:")) {
+                            String err = msg.substring("ADMIN_REGISTER_FAIL:".length());
+                            SwingUtilities.invokeLater(() -> {
+                                lblMsg.setForeground(LanMonitorTheme.RED_BTN);
+                                lblMsg.setText(err);
+                                btnOk.setEnabled(true);
+                            });
+                            regClient.disconnect();
+                        }
+                    });
+                    regClient.connect(host, targetPort);
+                    Thread.sleep(200);
+                    regClient.sendCommand("ADMIN_REGISTER:" + u + ":" + p);
+                } catch (Exception ex) {
+                    SwingUtilities.invokeLater(() -> {
+                        lblMsg.setForeground(LanMonitorTheme.RED_BTN);
+                        lblMsg.setText("Không thể kết nối Server (hãy bấm Khởi động Server trước)!");
+                        btnOk.setEnabled(true);
+                    });
+                }
+            }, "AdminRegisterThread").start();
+        });
+
+        dialog.setContentPane(panel);
+        dialog.setVisible(true);
+    }
+
+    private JPanel createRegField(String labelText, JComponent field) {
+        JPanel p = new JPanel(new BorderLayout(4, 3));
+        p.setOpaque(false);
+        p.setMaximumSize(new Dimension(Integer.MAX_VALUE, 56));
+        JLabel lbl = new JLabel(labelText);
+        lbl.setFont(LanMonitorTheme.FONT_BOLD);
+        lbl.setForeground(LanMonitorTheme.DARK_BORDER);
+        p.add(lbl, BorderLayout.NORTH);
+        p.add(field, BorderLayout.CENTER);
+        return p;
     }
 
     private void enableLoginButton() {

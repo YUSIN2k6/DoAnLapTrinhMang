@@ -20,7 +20,6 @@ import java.util.Map;
  */
 public class DashboardPanel extends JPanel {
 
-    private final AdminTcpClient tcpClient;
     private final DefaultListModel<String> clientListModel;
     private final JList<String> clientList;
     private final JLabel lblCount;
@@ -33,7 +32,6 @@ public class DashboardPanel extends JPanel {
     private final JScrollPane alertScrollPane;
 
     public DashboardPanel(AdminTcpClient tcpClient, AdminMessageDispatcher dispatcher) {
-        this.tcpClient = tcpClient;
         setLayout(new BorderLayout(8, 8));
         setBackground(LanMonitorTheme.LIGHT_BG);
         setBorder(new EmptyBorder(8, 8, 8, 8));

@@ -110,7 +110,6 @@ public class StudentHomeFrame extends JFrame {
                                                           boolean isSelected, boolean cellHasFocus) {
                 JLabel lbl = (JLabel) super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
                 lbl.setBorder(new EmptyBorder(10, 16, 10, 16));
-                String text = String.valueOf(value);
                 if (quizzesData == null || quizzesData.isEmpty()) {
                     lbl.setFont(StudentTheme.FONT_BASE.deriveFont(Font.ITALIC));
                     lbl.setForeground(isSelected ? Color.WHITE : StudentTheme.TEXT_MUTED);

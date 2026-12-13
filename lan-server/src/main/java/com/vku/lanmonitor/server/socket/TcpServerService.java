@@ -35,6 +35,7 @@ public class TcpServerService {
     private static final String DEFAULT_PASSWORD = "123456";
     private static final String STORAGE_DIR = "storage";
     private static final String RULES_FILE = STORAGE_DIR + "/exam_rules.json";
+    private static final String ADMINS_FILE = STORAGE_DIR + "/admins.json";
 
     private final TcpBroadcastService broadcastService;
     private final QuizService quizService;
@@ -129,6 +130,8 @@ public class TcpServerService {
                     handleStudentLogin(payload(line, "STUDENT_LOGIN:"), out);
                 } else if (line.startsWith("ADMIN_LOGIN:")) {
                     handleAdminLogin(payload(line, "ADMIN_LOGIN:"), out);
+                } else if (line.startsWith("ADMIN_REGISTER:")) {
+                    handleAdminRegister(payload(line, "ADMIN_REGISTER:"), out);
                 } else if (line.startsWith("CONNECT:")) {
                     handleConnect(payload(line, "CONNECT:"), out);
                 } else if (line.startsWith("REQ_QUIZ_LIST")) {
@@ -231,7 +234,20 @@ public class TcpServerService {
 
         private void handleAdminLogin(String payload, PrintWriter out) {
             String[] parts = payload.split(":", 2);
-            if (parts.length < 2 || !ADMIN_USER.equals(parts[0]) || !DEFAULT_PASSWORD.equals(parts[1])) {
+            if (parts.length < 2 || parts[0].isBlank() || parts[1].isEmpty()) {
+                out.println("ADMIN_FAIL");
+                return;
+            }
+            String username = parts[0].trim();
+            String password = parts[1];
+            boolean matched = false;
+            for (Map<String, String> acc : loadAdmins()) {
+                if (username.equals(acc.get("username")) && password.equals(acc.get("password"))) {
+                    matched = true;
+                    break;
+                }
+            }
+            if (!matched) {
                 out.println("ADMIN_FAIL");
                 return;
             }
@@ -239,6 +255,43 @@ public class TcpServerService {
             clientId = connectionId;
             broadcastService.registerAdmin(connectionId, out);
             out.println("ADMIN_OK");
+        }
+
+        private void handleAdminRegister(String payload, PrintWriter out) {
+            String[] parts = payload.split(":", 2);
+            if (parts.length < 2 || parts[0].isBlank() || parts[1].isBlank()) {
+                out.println("ADMIN_REGISTER_FAIL:Vui lòng nhập đầy đủ tài khoản và mật khẩu!");
+                return;
+            }
+            String username = parts[0].trim();
+            String password = parts[1].trim();
+            if (username.contains(" ") || username.contains(":")) {
+                out.println("ADMIN_REGISTER_FAIL:Tên tài khoản không được chứa khoảng trắng hoặc dấu ':'!");
+                return;
+            }
+            if (password.length() < 3) {
+                out.println("ADMIN_REGISTER_FAIL:Mật khẩu phải có ít nhất 3 ký tự!");
+                return;
+            }
+            synchronized (TcpServerService.this) {
+                List<Map<String, String>> admins = loadAdmins();
+                for (Map<String, String> acc : admins) {
+                    if (username.equalsIgnoreCase(acc.get("username"))) {
+                        out.println("ADMIN_REGISTER_FAIL:Tài khoản '" + username + "' đã tồn tại!");
+                        return;
+                    }
+                }
+                Map<String, String> newAcc = new HashMap<>();
+                newAcc.put("username", username);
+                newAcc.put("password", password);
+                admins.add(newAcc);
+                try {
+                    saveAdmins(admins);
+                    out.println("ADMIN_REGISTER_OK");
+                } catch (Exception e) {
+                    out.println("ADMIN_REGISTER_FAIL:Lỗi lưu tài khoản: " + e.getMessage());
+                }
+            }
         }
 
         private void handleConnect(String pcName, PrintWriter out) throws Exception {
@@ -443,6 +496,42 @@ public class TcpServerService {
             }
         }
         return null;
+    }
+
+    @SuppressWarnings("unchecked")
+    private synchronized List<Map<String, String>> loadAdmins() {
+        List<Map<String, String>> admins = new ArrayList<>();
+        try {
+            File file = new File(ADMINS_FILE);
+            if (file.exists()) {
+                List<Map<String, Object>> raw = mapper.readValue(file, List.class);
+                for (Map<String, Object> item : raw) {
+                    Map<String, String> acc = new HashMap<>();
+                    acc.put("username", String.valueOf(item.get("username")));
+                    acc.put("password", String.valueOf(item.get("password")));
+                    admins.add(acc);
+                }
+                if (!admins.isEmpty()) {
+                    return admins;
+                }
+            }
+        } catch (Exception e) {
+            System.err.println("Lỗi đọc admins.json: " + e.getMessage());
+        }
+        Map<String, String> def = new HashMap<>();
+        def.put("username", ADMIN_USER);
+        def.put("password", DEFAULT_PASSWORD);
+        admins.add(def);
+        try {
+            saveAdmins(admins);
+        } catch (Exception ignored) {
+        }
+        return admins;
+    }
+
+    private synchronized void saveAdmins(List<Map<String, String>> admins) throws Exception {
+        Files.createDirectories(Paths.get(STORAGE_DIR));
+        mapper.writerWithDefaultPrettyPrinter().writeValue(new File(ADMINS_FILE), admins);
     }
 
     private List<String> loadWhitelist() {
