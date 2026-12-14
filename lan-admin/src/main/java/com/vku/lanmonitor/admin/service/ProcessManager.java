@@ -56,7 +56,8 @@ public class ProcessManager {
     }
 
     private static String getJavaExecutable() {
-        // Ưu tiên tìm javaw.exe của JDK 21+ (vì lan-server yêu cầu Java 21) và không bật cửa sổ console
+        // Ưu tiên tìm javaw.exe của JDK 21+ (vì lan-server yêu cầu Java 21) và không
+        // bật cửa sổ console
         String[] searchRoots = {
                 "C:\\Program Files\\Java",
                 "C:\\Program Files\\Eclipse Adoptium",
@@ -101,12 +102,6 @@ public class ProcessManager {
 
         File serverDir = new File(BASE_DIR, "lan-server");
         File serverJar = new File(serverDir, "target\\lan-server-0.0.3-SNAPSHOT.jar");
-        if (!serverJar.exists()) {
-            serverJar = new File(serverDir, "target\\lan-server-0.0.2-SNAPSHOT.jar");
-        }
-        if (!serverJar.exists()) {
-            serverJar = new File(serverDir, "target\\lan-server-0.0.1-SNAPSHOT.jar");
-        }
 
         if (!serverJar.exists()) {
             throw new IOException("Không tìm thấy Server JAR: " + serverJar.getAbsolutePath()

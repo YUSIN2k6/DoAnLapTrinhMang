@@ -21,8 +21,8 @@ public class LivestreamDialog extends JDialog {
     private Consumer<String> messageHandler;
 
     public LivestreamDialog(JFrame parent, AdminTcpClient tcpClient,
-                            AdminMessageDispatcher dispatcher,
-                            String clientId, String pcName) {
+            AdminMessageDispatcher dispatcher,
+            String clientId, String pcName) {
         super(parent, "Xem màn hình trực tiếp - " + pcName, false);
         this.dispatcher = dispatcher;
         this.clientId = clientId;
@@ -93,9 +93,11 @@ public class LivestreamDialog extends JDialog {
         if (message.startsWith("SCREEN_STREAM:")) {
             String rest = message.substring("SCREEN_STREAM:".length());
             int firstColon = rest.indexOf(':');
-            if (firstColon < 0) return;
+            if (firstColon < 0)
+                return;
             int secondColon = rest.indexOf(':', firstColon + 1);
-            if (secondColon < 0) return;
+            if (secondColon < 0)
+                return;
             String senderId = rest.substring(0, secondColon);
             if (!senderId.equals(clientId)) {
                 return;
@@ -115,7 +117,8 @@ public class LivestreamDialog extends JDialog {
         try {
             byte[] bytes = Base64.getDecoder().decode(base64);
             BufferedImage img = ImageIO.read(new ByteArrayInputStream(bytes));
-            if (img == null) return;
+            if (img == null)
+                return;
 
             int lw = imageLabel.getWidth();
             int lh = imageLabel.getHeight();
@@ -125,7 +128,7 @@ public class LivestreamDialog extends JDialog {
                 return;
             }
             double scale = Math.min((double) lw / img.getWidth(),
-                                    (double) lh / img.getHeight());
+                    (double) lh / img.getHeight());
             int nw = Math.max(1, (int) (img.getWidth() * scale));
             int nh = Math.max(1, (int) (img.getHeight() * scale));
             Image scaled = img.getScaledInstance(nw, nh, Image.SCALE_SMOOTH);
@@ -143,8 +146,10 @@ public class LivestreamDialog extends JDialog {
     }
 
     private void cleanup() {
-        if (captureTimer != null) captureTimer.stop();
-        if (messageHandler != null) dispatcher.removeHandler(messageHandler);
+        if (captureTimer != null)
+            captureTimer.stop();
+        if (messageHandler != null)
+            dispatcher.removeHandler(messageHandler);
     }
 
     @Override

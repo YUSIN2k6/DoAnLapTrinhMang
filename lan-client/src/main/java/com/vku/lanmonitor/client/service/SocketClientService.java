@@ -136,32 +136,15 @@ public class SocketClientService {
     }
 
     private void handleCommand(String command) {
-        if (command.startsWith("ALERT:")) {
-            String message = command.substring(6);
-            new Thread(() -> {
-                JOptionPane.showMessageDialog(null, message, "Thông báo từ Giám thị",
-                        JOptionPane.WARNING_MESSAGE);
-            }).start();
-        } else if ("CAPTURE_SCREEN".equals(command)) {
+        if ("CAPTURE_SCREEN".equals(command)) { // Chụp màn hình máy sinh viên
             byte[] imgBytes = ScreenCaptureUtil.captureCurrentScreen();
             if (imgBytes != null && imgBytes.length > 0) {
                 String base64 = Base64.getEncoder().encodeToString(imgBytes);
                 out.println("SCREEN:" + base64);
             }
-        } else if (command.startsWith("UPDATE_WHITELIST:")) {
+        } else if (command.startsWith("UPDATE_WHITELIST:")) { // Cập nhật danh sách từ khóa
             String keywordsStr = command.substring(17);
             whitelist = new ArrayList<>(Arrays.asList(keywordsStr.split(",")));
-        } else if (command.startsWith("RECV_MSG:")) {
-            String encoded = command.substring("RECV_MSG:".length());
-            String content = new String(java.util.Base64.getDecoder().decode(encoded),
-                    java.nio.charset.StandardCharsets.UTF_8);
-            SwingUtilities.invokeLater(() -> {
-                JOptionPane pane = new JOptionPane(content, JOptionPane.WARNING_MESSAGE);
-                JDialog msgDialog = pane.createDialog("[!] Thông báo từ Giám thị");
-                msgDialog.setAlwaysOnTop(true);
-                msgDialog.setVisible(true);
-            });
-            out.println("ACK_MSG:" + studentId);
         }
     }
 

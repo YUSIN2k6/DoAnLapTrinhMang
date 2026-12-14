@@ -127,22 +127,22 @@ public class TcpServerService {
 
         private void handleLine(String line, PrintWriter out) {
             try {
-                if (line.startsWith("STUDENT_LOGIN:")) {
+                if (line.startsWith("STUDENT_LOGIN:")) { // Xử lý đăng nhập tài khoản sinh viên
                     handleStudentLogin(payload(line, "STUDENT_LOGIN:"), out);
-                } else if (line.startsWith("ADMIN_LOGIN:")) {
+                } else if (line.startsWith("ADMIN_LOGIN:")) { // Xử lý đăng nhập tài khoản admin
                     handleAdminLogin(payload(line, "ADMIN_LOGIN:"), out);
-                } else if (line.startsWith("ADMIN_REGISTER:")) {
+                } else if (line.startsWith("ADMIN_REGISTER:")) { // Xử lý đăng ký tài khoản admin
                     handleAdminRegister(payload(line, "ADMIN_REGISTER:"), out);
-                } else if (line.startsWith("CONNECT:")) {
+                } else if (line.startsWith("CONNECT:")) { // Xử lý kết nối
                     handleConnect(payload(line, "CONNECT:"), out);
-                } else if (line.startsWith("REQ_QUIZ_LIST")) {
+                } else if (line.startsWith("REQ_QUIZ_LIST")) { // Xử lý lấy danh sách đề thi
                     out.println("RES_QUIZ_LIST:" + mapper.writeValueAsString(quizService.loadAllQuizzes()));
-                } else if (line.startsWith("REQ_QUIZ_DETAIL:")) {
+                } else if (line.startsWith("REQ_QUIZ_DETAIL:")) { // Xử lý lấy chi tiết đề thi
                     Object quiz = quizService.loadQuizById(payload(line, "REQ_QUIZ_DETAIL:"));
                     out.println("RES_QUIZ_DETAIL:" + (quiz == null ? "null" : mapper.writeValueAsString(quiz)));
-                } else if (line.startsWith("SUBMIT_QUIZ:")) {
+                } else if (line.startsWith("SUBMIT_QUIZ:")) { // Xử lý nộp bài thi
                     handleSubmitQuiz(payload(line, "SUBMIT_QUIZ:"), out);
-                } else if (line.startsWith("REQ_CLIENT_LIST")) {
+                } else if (line.startsWith("REQ_CLIENT_LIST")) { // Xử lý lấy danh sách máy sinh viên
                     List<Map<String, String>> details = new ArrayList<>();
                     for (ClientSession session : activeClients.values()) {
                         Map<String, String> c = new HashMap<>();
@@ -152,25 +152,23 @@ public class TcpServerService {
                         details.add(c);
                     }
                     out.println("RES_CLIENT_LIST:" + mapper.writeValueAsString(details));
-                } else if (line.startsWith("REQ_QUIZ_ALL")) {
+                } else if (line.startsWith("REQ_QUIZ_ALL")) { // Xử lý lấy tất cả đề thi
                     out.println("RES_QUIZ_ALL:" + mapper.writeValueAsString(quizService.loadAllQuizzes()));
-                } else if (line.startsWith("SAVE_QUIZ:")) {
-                    if (!"ADMIN".equals(role)) {
+                } else if (line.startsWith("SAVE_QUIZ:")) { // Xử lý lưu đề thi
+                    if (!"ADMIN".equals(role)) { // Kiểm tra quyền admin
                         out.println("ERROR:admin_required");
                         return;
                     }
                     handleSaveQuiz(payload(line, "SAVE_QUIZ:"), out);
-                } else if (line.startsWith("DELETE_QUIZ:")) {
-                    if (!"ADMIN".equals(role)) {
+                } else if (line.startsWith("DELETE_QUIZ:")) { // Xử lý xóa đề thi
+                    if (!"ADMIN".equals(role)) { // Kiểm tra quyền admin
                         out.println("ERROR:admin_required");
                         return;
                     }
                     handleDeleteQuiz(payload(line, "DELETE_QUIZ:"), out);
-                } else if (line.startsWith("CAPTURE:")) {
+                } else if (line.startsWith("CAPTURE:")) { // Xử lý chụp ảnh màn hình
                     handleCapture(payload(line, "CAPTURE:"), out);
-                } else if (line.startsWith("SEND_ALERT:")) {
-                    handleSendAlert(payload(line, "SEND_ALERT:"));
-                } else if (line.startsWith("SAVE_FRAME:")) {
+                } else if (line.startsWith("SAVE_FRAME:")) { // Xử lý lưu ảnh màn hình
                     String resolved = resolveClientId(payload(line, "SAVE_FRAME:"));
                     if (resolved != null) {
                         requestCapture(resolved);
@@ -178,8 +176,8 @@ public class TcpServerService {
                     } else {
                         out.println("CAPTURE_FAIL:not_found");
                     }
-                } else if (line.startsWith("SHUTDOWN_SERVER")) {
-                    if (!"ADMIN".equals(role)) {
+                } else if (line.startsWith("SHUTDOWN_SERVER")) { // Xử lý tắt máy chủ
+                    if (!"ADMIN".equals(role)) { // Kiểm tra quyền admin
                         out.println("ERROR:admin_required");
                         return;
                     }
@@ -192,26 +190,18 @@ public class TcpServerService {
                         stopServer();
                         System.exit(0);
                     }, "ServerShutdownThread").start();
-                } else if (line.startsWith("REQ_WHITELIST")) {
+                } else if (line.startsWith("REQ_WHITELIST")) { // Xử lý lấy danh sách trắng
                     out.println("RES_WHITELIST:" + String.join(",", loadWhitelist()));
-                } else if (line.startsWith("UPDATE_WHITELIST_CONFIG:")) {
-                    if (!"ADMIN".equals(role)) {
+                } else if (line.startsWith("UPDATE_WHITELIST_CONFIG:")) { // Xử lý cập nhật danh sách trắng
+                    if (!"ADMIN".equals(role)) { // Kiểm tra quyền admin
                         out.println("ERROR:admin_required");
                         return;
                     }
                     handleUpdateWhitelist(payload(line, "UPDATE_WHITELIST_CONFIG:"), out);
-                } else if (line.startsWith("SCREEN:")) {
+                } else if (line.startsWith("SCREEN:")) { // Xử lý ảnh màn hình
                     handleScreen(payload(line, "SCREEN:"));
-                } else if (line.startsWith("SUSPICIOUS:")) {
+                } else if (line.startsWith("SUSPICIOUS:")) { // Xử lý cảnh báo
                     handleSuspicious(payload(line, "SUSPICIOUS:"));
-                } else if (line.startsWith("BROADCAST_MSG:")) {
-                    if (!"ADMIN".equals(role)) {
-                        out.println("ERROR:admin_required");
-                        return;
-                    }
-                    handleBroadcastMsg(payload(line, "BROADCAST_MSG:"), out);
-                } else if (line.startsWith("ACK_MSG:")) {
-                    handleAckMsg(payload(line, "ACK_MSG:"));
                 } else {
                     System.out.println("Lệnh không nhận diện từ [" + connectionId + "]: " + line);
                 }
@@ -246,6 +236,7 @@ public class TcpServerService {
             out.println("LOGIN_OK");
         }
 
+        // Xử lý đăng nhập tài khoản sinh viên
         private void handleAdminLogin(String payload, PrintWriter out) {
             String[] parts = payload.split(":", 2);
             if (parts.length < 2 || parts[0].isBlank() || parts[1].isEmpty()) {
@@ -271,6 +262,7 @@ public class TcpServerService {
             out.println("ADMIN_OK");
         }
 
+        // Xử lý đăng ký tài khoản admin
         private void handleAdminRegister(String payload, PrintWriter out) {
             String[] parts = payload.split(":", 2);
             if (parts.length < 2 || parts[0].isBlank() || parts[1].isBlank()) {
@@ -369,6 +361,7 @@ public class TcpServerService {
             }
         }
 
+        // Xử lý xóa đề thi
         private void handleDeleteQuiz(String quizId, PrintWriter out) {
             try {
                 List<Object> all = new ArrayList<>(quizService.loadAllQuizzes());
@@ -395,18 +388,7 @@ public class TcpServerService {
             broadcastService.sendToClient(resolved, "CAPTURE_SCREEN");
         }
 
-        private void handleSendAlert(String payload) {
-            String[] parts = payload.split(":", 2);
-            if (parts.length == 0 || parts[0].isBlank()) {
-                return;
-            }
-            String resolved = resolveClientId(parts[0]);
-            if (resolved != null) {
-                String message = parts.length > 1 ? parts[1] : "";
-                broadcastService.sendToClient(resolved, "ALERT:" + message);
-            }
-        }
-
+        // Xử lý cập nhật danh sách từ khóa
         private void handleUpdateWhitelist(String keywords, PrintWriter out) {
             try {
                 List<String> newWhitelist = Arrays.asList(keywords.split(","));
@@ -415,11 +397,12 @@ public class TcpServerService {
                 broadcastService.broadcastToClients("UPDATE_WHITELIST:" + String.join(",", newWhitelist));
                 out.println("UPDATE_WHITELIST_OK");
             } catch (Exception e) {
-                System.err.println("Lỗi cập nhật whitelist: " + e.getMessage());
+                System.err.println("Lỗi cập nhật danh sách từ khóa: " + e.getMessage());
                 out.println("UPDATE_WHITELIST_FAIL:" + e.getMessage());
             }
         }
 
+        // Nhận ảnh chụp từ máy sinh viên và gửi cho server
         private void handleScreen(String base64Image) {
             broadcastService.broadcastToAdmins("SCREEN_STREAM:" + connectionId + ":" + base64Image);
             if (clientId != null && captureRequests.getOrDefault(clientId, false)) {
@@ -431,10 +414,12 @@ public class TcpServerService {
                     if (filePath != null) {
                         Files.write(filePath, Base64.getDecoder().decode(base64Image));
                         broadcastService.broadcastToAdmins("SAVE_FRAME_OK:" + fName);
-                        String timeStr = new java.text.SimpleDateFormat("HH:mm dd/MM/yyyy").format(new java.util.Date());
+                        String timeStr = new java.text.SimpleDateFormat("HH:mm dd/MM/yyyy")
+                                .format(new java.util.Date());
                         ClientSession cs = activeClients.get(clientId);
                         String pc = cs != null ? cs.getPcName() : clientId;
-                        broadcastService.broadcastToAdmins("SERVER_LOG:" + timeStr + " Đã lưu ảnh minh chứng máy " + pc + ": images/" + fName);
+                        broadcastService.broadcastToAdmins(
+                                "SERVER_LOG:" + timeStr + " Đã lưu ảnh minh chứng máy " + pc + ": images/" + fName);
                     } else {
                         System.err.println("Rejected unsafe file path for client: " + clientId);
                     }
@@ -444,6 +429,8 @@ public class TcpServerService {
             }
         }
 
+        // Xử lý khi nhận được thông tin máy sinh viên gian lận
+        // Nhận thông báo sinh viên gian lận từ máy sinh viên và gửi cho server
         private void handleSuspicious(String payload) {
             ClientSession session = activeClients.get(clientId);
             String pcName = session != null ? session.getPcName() : clientId;
@@ -452,31 +439,6 @@ public class TcpServerService {
             String timeStr = new java.text.SimpleDateFormat("HH:mm dd/MM/yyyy").format(new java.util.Date());
             String logLine = timeStr + " Máy: " + pcName + ", IP: " + clientId + " Đang chuyển tab";
             broadcastService.broadcastToAdmins("SERVER_LOG:" + logLine);
-        }
-
-        private void handleBroadcastMsg(String payload, PrintWriter out) {
-            String[] parts = payload.split(":");
-            if (parts.length < 2) {
-                out.println("ERROR:invalid_broadcast_format");
-                return;
-            }
-            String encodedContent = parts[parts.length - 1];
-            String target = String.join(":", java.util.Arrays.copyOf(parts, parts.length - 1));
-            if ("ALL".equals(target)) {
-                for (ClientSession cs : activeClients.values()) {
-                    broadcastService.sendToClient(cs.getId(), "RECV_MSG:" + encodedContent);
-                }
-            } else {
-                ClientSession cs = activeClients.get(target);
-                if (cs != null) {
-                    broadcastService.sendToClient(cs.getId(), "RECV_MSG:" + encodedContent);
-                } else {
-                    out.println("ERROR:client_not_found:" + target);
-                }
-            }
-        }
-
-        private void handleAckMsg(String clientId) {
         }
     }
 
